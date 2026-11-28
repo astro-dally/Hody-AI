@@ -4,7 +4,7 @@ All notable changes to Hody are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-11-29
 
 ### Changed
 
@@ -81,5 +81,6 @@ The first release: the version measured in the final live evaluation
   race detector, the replay evaluation, govulncheck, the Docker image,
   and the read-only ClusterRole on a kind cluster.
 
+[0.2.0]: https://github.com/astro-dally/Hody-AI/releases/tag/v0.2.0
 [0.1.1]: https://github.com/astro-dally/Hody-AI/releases/tag/v0.1.1
 [0.1.0]: https://github.com/astro-dally/Hody-AI/releases/tag/v0.1.0
