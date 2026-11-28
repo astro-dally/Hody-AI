@@ -19,6 +19,9 @@ follow [Semantic Versioning](https://semver.org/).
   schemes: all text at least 4.5:1, the edges of inputs and toggles at
   least 3:1 (they were 1.5:1), brand pink set apart from "blocked", and
   yellow kept for decoration (docs/DESIGN.md).
+- `hody` on its own, at a terminal, greets you with the same hoodie as pixel
+  art, in the richest colours the terminal reports (true colour, 256 or
+  16); with `NO_COLOR` or in a pipe it prints plain text.
 
 ## [0.1.1] - 2026-11-28
 

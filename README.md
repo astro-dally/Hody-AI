@@ -80,6 +80,10 @@ hody            # says hello and lists the commands
 hody doctor     # checks Docker, Kubernetes and the AI model, and says what to fix
 ```
 
+<p align="center">
+  <img src="docs/images/terminal.png" alt="Running hody in a terminal: the pink hoodie mascot drawn in coloured blocks, with the words: hody, Hello! I find out why containers crash. I only look, never touch." width="560">
+</p>
+
 ### Configure the model
 
 ```sh

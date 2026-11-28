@@ -51,7 +51,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		// A person at a terminal gets a greeting; a script gets the usage
 		// on stderr and a non-zero exit, as before.
 		if isTerminal(stdout) {
-			fmt.Fprint(stdout, banner(useColor(stdout))+"\n"+usage)
+			fmt.Fprint(stdout, banner(colorModeFor(stdout))+"\n"+usage)
 			return 0
 		}
 		fmt.Fprint(stderr, usage)

@@ -7,8 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"hody/internal/llm"
 )
@@ -23,7 +25,7 @@ func TestNoArgs(t *testing.T) {
 	defer func() { isTerminal = old }()
 	t.Setenv("NO_COLOR", "1")
 	out.Reset()
-	if code := run(nil, &out, &errOut); code != 0 || !strings.Contains(out.String(), "Hello from Hody") ||
+	if code := run(nil, &out, &errOut); code != 0 || !strings.Contains(out.String(), "Hello! I find out why containers crash.") ||
 		!strings.Contains(out.String(), "hody doctor") || strings.Contains(out.String(), "\033[") {
 		t.Fatalf("terminal: code %d out %q", code, out.String())
 	}
@@ -157,6 +159,94 @@ func TestDoctor(t *testing.T) {
 			if !strings.Contains(out.String(), w) {
 				t.Errorf("%s: missing %q in\n%s", c.name, w, out.String())
 			}
+		}
+	}
+}
+
+var ansiRE = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
+// The mascot is drawn in the richest colours the terminal reports, the
+// same width on every line, and every coloured cell is reset so nothing
+// bleeds into the rest of the terminal. Without colour there is no art.
+func TestBannerModes(t *testing.T) {
+	for _, c := range []struct {
+		mode colorMode
+		want string
+	}{
+		{trueColor, "38;2;255;122;181"},
+		{color256, "38;5;"},
+		{color16, "\x1b[95m"},
+	} {
+		b := banner(c.mode)
+		if !strings.Contains(b, c.want) || !strings.Contains(b, "hody") || !strings.Contains(b, "I only look, never touch.") {
+			t.Errorf("mode %d: banner lacks %q:\n%s", c.mode, c.want, b)
+		}
+		art := hoodieLines(c.mode)
+		if len(art) != len(hoodieArt)/2 {
+			t.Fatalf("mode %d: %d art lines", c.mode, len(art))
+		}
+		for i, l := range art {
+			if w := utf8.RuneCountInString(ansiRE.ReplaceAllString(l, "")); w != len(hoodieArt[0]) {
+				t.Errorf("mode %d line %d: width %d", c.mode, i, w)
+			}
+			if strings.Count(l, "\x1b[0m") != strings.Count(ansiRE.ReplaceAllString(l, ""), "▀")+strings.Count(ansiRE.ReplaceAllString(l, ""), "▄") {
+				t.Errorf("mode %d line %d: a coloured cell is not reset", c.mode, i)
+			}
+		}
+	}
+	plain := banner(noColor)
+	if strings.Contains(plain, "\x1b") || strings.ContainsAny(plain, "▀▄") || !strings.Contains(plain, "hody dev") {
+		t.Errorf("no-colour banner: %q", plain)
+	}
+}
+
+func TestHoodieArtIsSymmetric(t *testing.T) {
+	for y, row := range hoodieArt {
+		if len(row) != len(hoodieArt[0]) {
+			t.Fatalf("row %d has width %d", y, len(row))
+		}
+		for x := 0; x < len(row)/2; x++ {
+			l, r := row[x], row[len(row)-1-x]
+			if l != r && !(l == 'W' && r == 'K') && !(l == 'K' && r == 'W') { // only the pupils look one way
+				t.Errorf("row %d: %q at %d mirrors %q", y, l, x, r)
+			}
+			if _, ok := artColors[l]; !ok && l != '.' {
+				t.Errorf("row %d: unknown colour %q", y, l)
+			}
+		}
+	}
+}
+
+func TestNearest256(t *testing.T) {
+	cases := map[rgb]int{{255, 0, 0}: 196, {255, 255, 255}: 231, {0, 0, 0}: 16, {128, 128, 128}: 244, {255, 122, 181}: 211}
+	for c, want := range cases {
+		if got := nearest256(c); got != want {
+			t.Errorf("nearest256(%v) = %d, want %d", c, got, want)
+		}
+	}
+}
+
+func TestColorModeFor(t *testing.T) {
+	old := isTerminal
+	isTerminal = func(io.Writer) bool { return true }
+	defer func() { isTerminal = old }()
+	cases := []struct {
+		colorterm, term, noColor string
+		want                     colorMode
+	}{
+		{"truecolor", "xterm-256color", "", trueColor},
+		{"24bit", "xterm", "", trueColor},
+		{"", "xterm-256color", "", color256},
+		{"", "xterm", "", color16},
+		{"truecolor", "xterm-256color", "1", noColor},
+		{"", "dumb", "", noColor},
+	}
+	for _, c := range cases {
+		t.Setenv("COLORTERM", c.colorterm)
+		t.Setenv("TERM", c.term)
+		t.Setenv("NO_COLOR", c.noColor)
+		if got := colorModeFor(&bytes.Buffer{}); got != c.want {
+			t.Errorf("%+v: got %d", c, got)
 		}
 	}
 }
