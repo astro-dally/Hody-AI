@@ -3,10 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 {{if .Refresh}}<meta http-equiv="refresh" content="2">{{end}}
-<title>{{.Title}} · Hody</title>
+<title>{{.Title}} – Hody</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body><main>
+<body>
+<header class="masthead">
+  <a class="brand" href="/" aria-label="Hody home">{{template "hoodie" "is-idle"}}<span class="wordmark">hody</span></a>
+  <p class="masthead-note">Runs on this machine. Only reads.</p>
+</header>
+<main>
 {{end}}
-{{define "bottom"}}</main></body></html>{{end}}
+
+{{define "bottom"}}</main>
+<footer class="hem">
+  <p>Hody never changes your containers, pods or files. Fixes are suggestions you apply yourself.</p>
+</footer>
+</body>
+</html>{{end}}
+
+{{define "hoodie"}}<svg class="hoodie {{.}}" viewBox="0 0 120 120" role="img" aria-label="Hody, a hoodie with eyes peeking out of the hood">
+  <path class="h-fabric" d="M33 54 C20 60 14 78 13 101 L27 103 C28 88 31 76 38 68 Z"/>
+  <path class="h-fabric" d="M87 54 C100 60 106 78 107 101 L93 103 C92 88 89 76 82 68 Z"/>
+  <path class="h-fabric" d="M31 52 C40 46 50 44 60 44 C70 44 80 46 89 52 L93 105 C80 109 40 109 27 105 Z"/>
+  <path class="h-rib" d="M27 99 C40 103 80 103 93 99 L93 105 C80 109 40 109 27 105 Z"/>
+  <path class="h-rib" d="M13 96 L27 98 L27 103 L13 101 Z"/>
+  <path class="h-rib" d="M107 96 L93 98 L93 103 L107 101 Z"/>
+  <path class="h-seam" d="M37 66 C35 78 33 90 31 100"/>
+  <path class="h-seam" d="M83 66 C85 78 87 90 89 100"/>
+  <path class="h-pocket" d="M43 80 L77 80 L84 97 C70 99 50 99 36 97 Z"/>
+  <path class="h-fabric" d="M60 7 C37 7 26 25 29 47 C33 60 46 65 60 65 C74 65 87 60 91 47 C94 25 83 7 60 7 Z"/>
+  <path class="h-seam" d="M60 7 L60 18"/>
+  <ellipse class="h-rim" cx="60" cy="38.5" rx="22.5" ry="24"/>
+  <ellipse class="h-shadow" cx="60" cy="38" rx="18.5" ry="20"/>
+  <g class="h-eyes">
+    <ellipse class="h-eye" cx="52.5" cy="38" rx="4.6" ry="5.8"/>
+    <ellipse class="h-eye" cx="67.5" cy="38" rx="4.6" ry="5.8"/>
+    <g class="h-pupils"><circle class="h-pupil" cx="53.4" cy="39.2" r="2.3"/><circle class="h-pupil" cx="68.4" cy="39.2" r="2.3"/></g>
+  </g>
+  <path class="h-cord" d="M52.5 60 C51.5 68 50.5 74 50 81"/>
+  <path class="h-cord" d="M67.5 60 C68.5 68 69.5 74 70 81"/>
+  <rect class="h-aglet" x="47.6" y="80" width="4.8" height="8" rx="2.2"/>
+  <rect class="h-aglet" x="67.6" y="80" width="4.8" height="8" rx="2.2"/>
+</svg>{{end}}
+
+{{define "status"}}<span class="chip status-{{.}}">{{if eq . "running"}}Working on it{{else if eq . "complete"}}Done{{else if eq . "failed"}}Stopped{{else}}{{.}}{{end}}</span>{{end}}
+
+{{define "result"}}{{if eq .Status "running"}}<span class="chip status-running">Working on it</span>{{else if eq .Status "failed"}}<span class="chip status-failed">Stopped</span>{{else if .Review}}<span class="chip verdict-{{.Review.Verdict}}">{{verdictWord .Review.Verdict}}</span>{{else if and .RootCause (ne .RootCause.Outcome "root_cause")}}<span class="chip">Not enough evidence</span>{{else}}<span class="chip status-complete">Done</span>{{end}}{{end}}
+{{define "target-name"}}{{if eq .Platform "docker"}}{{.Container}}{{else}}{{.Pod}}{{end}}{{end}}
+{{define "target-kind"}}{{if eq .Platform "docker"}}Docker container{{else}}Kubernetes pod in {{.Namespace}}{{end}}{{end}}

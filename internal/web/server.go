@@ -13,10 +13,12 @@ import (
 	"embed"
 	"encoding/hex"
 	"html/template"
+	"mime"
 	"net"
 	"net/http"
 	"regexp"
 	"sort"
+	"strings"
 	"sync"
 
 	"hody/internal/model"
@@ -24,8 +26,74 @@ import (
 	"hody/internal/store"
 )
 
-//go:embed templates/*.html static/style.css
+//go:embed templates/*.html static
 var files embed.FS
+
+func init() {
+	// Go's built-in table lacks fonts; nosniff wants the right type.
+	_ = mime.AddExtensionType(".woff2", "font/woff2")
+}
+
+// funcs are the template helpers. All return plain data; html/template
+// still escapes everything they produce.
+var funcs = template.FuncMap{
+	"diffLines": diffLines,
+	"plural": func(n int, one, many string) string {
+		if n == 1 {
+			return one
+		}
+		return many
+	},
+	"verdictWord": func(v string) string {
+		switch v {
+		case model.VerdictApprove:
+			return "Looks safe"
+		case model.VerdictWarn:
+			return "Check it first"
+		case model.VerdictBlock:
+			return "Blocked"
+		}
+		return v
+	},
+	"mood": mood,
+}
+
+// diffLine is one line of a unified diff with the kind of line it is.
+type diffLine struct{ Kind, Text string }
+
+// diffLines splits a diff so each line can be coloured by its kind.
+func diffLines(diff string) []diffLine {
+	var out []diffLine
+	for _, l := range strings.Split(strings.TrimRight(diff, "\n"), "\n") {
+		kind := "ctx"
+		switch {
+		case strings.HasPrefix(l, "+++ "), strings.HasPrefix(l, "--- "):
+			kind = "file"
+		case strings.HasPrefix(l, "@@"):
+			kind = "hunk"
+		case strings.HasPrefix(l, "+"):
+			kind = "add"
+		case strings.HasPrefix(l, "-"):
+			kind = "del"
+		}
+		out = append(out, diffLine{kind, l})
+	}
+	return out
+}
+
+// mood is the mascot's state for a session: its eyes scan while it runs,
+// squint at a blocked fix or a failure, and blink otherwise.
+func mood(s *model.Session) string {
+	switch {
+	case s == nil:
+		return "is-idle"
+	case s.Status == model.StatusRunning:
+		return "is-running"
+	case s.Status == model.StatusFailed, s.Review != nil && s.Review.Verdict == model.VerdictBlock:
+		return "is-worried"
+	}
+	return "is-idle"
+}
 
 // Runner runs one diagnosis, calling notify with snapshots as it goes.
 type Runner func(ctx context.Context, s *model.Session, notify func(model.Session)) error
@@ -50,7 +118,7 @@ var (
 // New prepares a server for addr (which must be the loopback address it
 // will listen on). ctx bounds the diagnoses it starts.
 func New(ctx context.Context, addr string, st *store.Store, run Runner) (*Server, error) {
-	t, err := template.ParseFS(files, "templates/*.html")
+	t, err := template.New("").Funcs(funcs).ParseFS(files, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +153,9 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			return
 		}
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		// Styles, the icon and the font come from this server only; no
+		// scripts at all, and nothing from anywhere else.
+		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Frame-Options", "DENY")
@@ -112,7 +182,18 @@ type page struct {
 	Flags              int
 }
 
-type stepView struct{ Name, Class string }
+type stepView struct{ Name, Label, Class string }
+
+// stepLabels name the pipeline steps in plain words.
+var stepLabels = map[string]string{
+	"collect":     "Gather clues",
+	"triage":      "First guess",
+	"investigate": "Dig deeper",
+	"conclude":    "Name the cause",
+	"propose_fix": "Suggest a fix",
+	"review_fix":  "Check the fix",
+	"approve":     "Hand over",
+}
 
 func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "index.html", page{Title: "Start", CSRF: s.csrf, Recent: s.recent()})
@@ -221,9 +302,16 @@ func steps(sess model.Session) []stepView {
 	for i, n := range names {
 		if n == sess.Step && sess.Status != model.StatusComplete {
 			state = "current"
+			if sess.Status == model.StatusFailed {
+				state = "stopped"
+			}
 		}
-		out[i] = stepView{n, state}
-		if state == "current" {
+		label := stepLabels[n]
+		if label == "" {
+			label = n
+		}
+		out[i] = stepView{n, label, state}
+		if state == "current" || state == "stopped" {
 			state = "pending"
 		}
 	}

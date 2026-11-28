@@ -4,6 +4,22 @@ All notable changes to Hody are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The web page (`hody serve`) is redesigned around Hody's mascot, a hoodie
+  whose eyes peek out of the hood: they search while a diagnosis runs and
+  squint at a blocked fix or a stopped run. Steps read as plain words on a
+  drawstring, the review verdict is a care label, diffs are coloured, the
+  form shows only what Docker or Kubernetes needs, and times are local.
+  Still no scripts: the page now also allows an icon and a font, both
+  served by Hody itself.
+- Colour follows one job per colour, built in OKLCH and checked in both
+  schemes: all text at least 4.5:1, the edges of inputs and toggles at
+  least 3:1 (they were 1.5:1), brand pink set apart from "blocked", and
+  yellow kept for decoration (docs/DESIGN.md).
+
 ## [0.1.1] - 2026-11-28
 
 ### Fixed

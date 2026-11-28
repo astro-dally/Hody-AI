@@ -84,8 +84,104 @@ func TestHostAndOriginChecks(t *testing.T) {
 func TestSecurityHeaders(t *testing.T) {
 	w := do(newServer(t, nil), "GET", "/", "127.0.0.1:8080", "", nil)
 	csp := w.Header().Get("Content-Security-Policy")
-	if !strings.Contains(csp, "default-src 'none'") || !strings.Contains(csp, "img-src 'none'") || w.Header().Get("X-Frame-Options") != "DENY" {
+	if !strings.Contains(csp, "default-src 'none'") || w.Header().Get("X-Frame-Options") != "DENY" {
 		t.Fatalf("headers %v", w.Header())
+	}
+	// Images and the font may come from this server only; no scripts, no
+	// other origin, no data: or inline sources.
+	for _, d := range strings.Split(csp, ";") {
+		f := strings.Fields(d)
+		if len(f) == 0 {
+			continue
+		}
+		if f[0] == "script-src" {
+			t.Errorf("CSP allows scripts: %q", d)
+		}
+		for _, src := range f[1:] {
+			if src != "'none'" && src != "'self'" {
+				t.Errorf("CSP directive %q allows %s", f[0], src)
+			}
+		}
+	}
+}
+
+// The stylesheet, icon and font are served from the binary with types a
+// browser accepts under nosniff, and the pages load nothing from outside.
+func TestStaticFilesAndNoOutsideRequests(t *testing.T) {
+	s := newServer(t, nil)
+	for path, ctype := range map[string]string{
+		"/static/style.css":                       "text/css",
+		"/static/favicon.svg":                     "image/svg+xml",
+		"/static/fonts/bagel-fat-one-latin.woff2": "font/woff2",
+	} {
+		w := do(s, "GET", path, "127.0.0.1:8080", "", nil)
+		if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), ctype) {
+			t.Errorf("%s: code %d type %q", path, w.Code, w.Header().Get("Content-Type"))
+		}
+	}
+	css := do(s, "GET", "/static/style.css", "127.0.0.1:8080", "", nil).Body.String()
+	home := do(s, "GET", "/", "127.0.0.1:8080", "", nil).Body.String()
+	for name, body := range map[string]string{"style.css": css, "home page": home} {
+		for _, bad := range []string{"http://", "https://", "//fonts.", "<script", "@import"} {
+			if strings.Contains(body, bad) {
+				t.Errorf("%s contains %q", name, bad)
+			}
+		}
+	}
+}
+
+func TestDiffLines(t *testing.T) {
+	got := diffLines("--- a/f\n+++ b/f\n@@ -1,2 +1,2 @@\n keep\n-old\n+new\n")
+	want := []string{"file", "file", "hunk", "ctx", "del", "add"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for i := range want {
+		if got[i].Kind != want[i] {
+			t.Errorf("line %d %q: kind %s, want %s", i, got[i].Text, got[i].Kind, want[i])
+		}
+	}
+}
+
+// Every state of a diagnosis renders, with the mascot's mood and the step
+// where it stopped.
+func TestSessionStatesRender(t *testing.T) {
+	s := newServer(t, nil)
+	base := model.Session{Target: model.Target{Platform: "k8s", Pod: "api-1", Namespace: "shop"}, Created: time.Now()}
+	cases := []struct {
+		id   string
+		mut  func(*model.Session)
+		want []string
+	}{
+		{"00000000000000a1", func(x *model.Session) { x.Status, x.Step = model.StatusRunning, "investigate" }, []string{"is-running", "Working on it", "step-current", `http-equiv="refresh"`}},
+		{"00000000000000a2", func(x *model.Session) {
+			x.Status, x.Step, x.Error = model.StatusFailed, "conclude", "model went away"
+		}, []string{"is-worried", "Stopped", "step-stopped", "model went away"}},
+		{"00000000000000a3", func(x *model.Session) {
+			x.Status = model.StatusComplete
+			x.RootCause = &model.RootCause{Outcome: model.OutcomeRootCause, Symptom: "exit code 137", Summary: "too little memory"}
+			x.Fix = &model.Fix{EvidenceID: "E1", Edits: []model.Edit{{Find: "a", Replace: "b"}}, Diff: "--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n"}
+			x.Review = &model.Review{Verdict: "block", PolicyVerdict: "block", CriticVerdict: "approve"}
+		}, []string{"is-worried", "Blocked", `class="d-add"`, "Kubernetes pod in shop", "What failed"}},
+		{"00000000000000a4", func(x *model.Session) {
+			x.Status = model.StatusComplete
+			x.RootCause = &model.RootCause{Outcome: model.OutcomeInsufficient, Note: "Downgraded by Hody"}
+		}, []string{"is-idle", "Not enough evidence", "Downgraded by Hody"}},
+	}
+	for _, c := range cases {
+		x := base
+		x.ID = c.id
+		c.mut(&x)
+		s.update(x)
+		body := do(s, "GET", "/s/"+c.id, "127.0.0.1:8080", "", nil).Body.String()
+		if strings.Contains(body, "template error") {
+			t.Fatalf("%s: template error", c.id)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(body, w) {
+				t.Errorf("%s: page lacks %q", c.id, w)
+			}
+		}
 	}
 }
 

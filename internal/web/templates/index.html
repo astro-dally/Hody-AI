@@ -1,25 +1,58 @@
 {{template "top" .}}
-<h1>Hody</h1>
-<p class="lede">Find out why a container or pod failed. Hody only reads, hides secrets before anything reaches the AI model, and never applies a fix.</p>
-<form class="start" method="post" action="/diagnose">
+<section class="hero">
+  <div class="hero-mascot">{{template "hoodie" "is-idle"}}</div>
+  <div class="hero-text">
+    <h1 class="puff">Why did it crash?</h1>
+    <p class="lede">Tell me which container or pod failed. I’ll gather the clues, hide your secrets from the AI, and explain what went wrong, with the evidence to prove it.</p>
+    <ul class="care-label" aria-label="How Hody handles your system">
+      <li>Only reads, never changes anything</li>
+      <li>Hides passwords and keys before the AI sees a thing</li>
+      <li>Suggests a fix and checks it; you decide whether to apply it</li>
+    </ul>
+  </div>
+</section>
+
+<form class="pocket start" method="post" action="/diagnose">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
-  <label>Platform
-    <select name="platform"><option value="docker">Docker container</option><option value="k8s">Kubernetes pod</option></select>
-  </label>
-  <label>Name <small>Container name, or pod name without "pod/"</small>
-    <input name="name" required autocomplete="off" spellcheck="false">
-  </label>
-  <label>Namespace <small>Kubernetes only</small>
-    <input name="namespace" value="default" autocomplete="off" spellcheck="false">
-  </label>
-  <label>Manifest file <small>Optional: full path to the YAML or compose file to propose a fix against</small>
-    <input name="file" autocomplete="off" spellcheck="false">
-  </label>
-  <button type="submit">Start diagnosis</button>
+  <fieldset class="platform">
+    <legend>What crashed?</legend>
+    <input type="radio" name="platform" value="docker" id="p-docker" checked>
+    <label for="p-docker">A Docker container</label>
+    <input type="radio" name="platform" value="k8s" id="p-k8s">
+    <label for="p-k8s">A Kubernetes pod</label>
+  </fieldset>
+  <div class="fields">
+    <label class="field">
+      <span class="field-name">Name</span>
+      <input name="name" required autocomplete="off" spellcheck="false" placeholder="e.g. web or api-7d9f8b6c5d-x2k9p">
+      <span class="hint for-docker">The container’s name, as in <code>docker ps -a</code></span>
+      <span class="hint for-k8s">The pod’s name, without <code>pod/</code></span>
+    </label>
+    <label class="field ns">
+      <span class="field-name">Namespace</span>
+      <input name="namespace" value="default" autocomplete="off" spellcheck="false">
+    </label>
+  </div>
+  <details class="more">
+    <summary>Suggest the fix against my own file</summary>
+    <label class="field">
+      <span class="field-name">Manifest or compose file</span>
+      <input name="file" autocomplete="off" spellcheck="false" placeholder="/full/path/to/deployment.yaml">
+      <span class="hint">Without it, Hody writes the fix against the configuration it reads from the running object.</span>
+    </label>
+  </details>
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+  <button type="submit" class="go">Find out why it failed</button>
 </form>
-{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
-<h2>Earlier diagnoses</h2>
-{{if .Recent}}<table><tr><th>Target</th><th>Status</th><th>Started</th></tr>
-{{range .Recent}}<tr><td><a href="/s/{{.ID}}">{{.Target}}</a></td><td>{{.Status}}</td><td>{{.Created.Format "2006-01-02 15:04"}}</td></tr>{{end}}
-</table>{{else}}<p>No diagnoses yet. Start one above.</p>{{end}}
+
+<section class="history">
+  <h2>Earlier diagnoses</h2>
+  {{if .Recent}}<ul class="runs">
+  {{range .Recent}}<li><a class="run" href="/s/{{.ID}}">
+    <span class="run-target">{{template "target-name" .Target}}<span class="run-kind">{{template "target-kind" .Target}}</span></span>
+    {{template "result" .}}
+    <time class="run-time" datetime="{{.Created.Format "2006-01-02T15:04:05Z07:00"}}">{{.Created.Local.Format "Jan 2, 15:04"}}</time>
+  </a></li>{{end}}
+  </ul>{{else}}<p class="empty">Nothing diagnosed yet. When something crashes, give me its name above.</p>{{end}}
+</section>
 {{template "bottom" .}}

@@ -34,6 +34,10 @@ When a container crashes, it's tempting to paste logs into a chatbot. But those 
 
 > **Hody only reads.** It never changes your containers, cluster, or images. It shows you a diff and explains it — you decide.
 
+<p align="center">
+  <img src="docs/images/web-diagnosis.png" alt="Hody's web page showing a diagnosis: the hoodie mascot, the steps as knots on a drawstring, a green care label saying the fix looks safe, what failed, why, the cited evidence and a coloured diff" width="720">
+</p>
+
 ## Requirements
 
 | Requirement | Details |
@@ -283,6 +287,7 @@ docs/                  Architecture, usage, security, build report, live test gu
 | [docs/LIVE_EVAL.md](docs/LIVE_EVAL.md) | The recorded live run; earlier runs in `docs/live-runs/` |
 | [docs/RELEASING.md](docs/RELEASING.md) | How releases are built and published, and the one-time setup |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
+| [docs/DESIGN.md](docs/DESIGN.md) | The mascot, the colour system and its contrast checks |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline internals, gateway, layering rules |
 | [docs/SECURITY.md](docs/SECURITY.md) | Threat model, what's covered, what's not |
 | [docs/BUILD_REPORT.md](docs/BUILD_REPORT.md) | Complete build verification & test results |

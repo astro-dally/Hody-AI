@@ -93,7 +93,7 @@ Status: done, partly done, not done. Test names are Go test functions.
 | Tripwire on canaries; copy of every outgoing request in test mode | done | `TestTripwireBlocksCanary`, `TestTestModeRecordsRequests` |
 | Commands serve, diagnose docker, diagnose k8s, eval | done | `cmd/hody`; `TestReplayEvalCommand`, `TestParseTarget`; smoke test in build log |
 | Web: stdlib, embedded templates, no JS framework, form, progress, result | done | `internal/web`; `TestDiagnosisStartsAndCompletes` |
-| Web: escaped text, no links or images from data | done | `TestHostileTextIsEscaped`, CSP `img-src 'none'` |
+| Web: escaped text, no links or images from data | done | `TestHostileTextIsEscaped`; CSP allows no scripts and only this server for styles, the icon and the font (`TestSecurityHeaders`, `TestStaticFilesAndNoOutsideRequests`) |
 | Web: reject non-local Host/Origin, CSRF protection | done | `TestHostAndOriginChecks`, `TestSecurityHeaders` |
 | Repository layout | done | as specified, plus `internal/tools/docker/dockertest` (fake) |
 | Layering rule with an import-graph test | done | `TestLayering` (transitive; checked to fail on a planted import) |

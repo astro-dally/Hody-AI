@@ -1,49 +1,474 @@
+/* Hody's colourway: a pink hoodie with sunflower drawstrings on night-indigo
+   fabric. Everything is served by Hody itself; no scripts, no outside requests. */
+
+@font-face {
+  font-family: "Bagel Fat One";
+  src: url("/static/fonts/bagel-fat-one-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Colour: one job per colour. Built in OKLCH on the indigo hue (286), checked
+   against WCAG contrast in both schemes (text 4.5:1, edges of controls 3:1).
+   60% fabric, 30% thread, 10% puff; semantic colours only where they mean
+   something, and always next to words. See docs/DESIGN.md. */
 :root {
-  --paper: #eef2f0; --panel: #f8faf9; --ink: #16242c; --muted: #4c5d66; --rule: #c9d3cf;
-  --signal: #1e5a85; --block: #a4262c; --warn: #8a5a00; --approve: #2d6a3e; --flag: #fff1c7;
-  color-scheme: light;
+  --fabric: #1c1938;   /* the page */
+  --pocket: #28244b;   /* raised panels */
+  --well: #16132d;     /* recessed: inputs, code */
+  --seam: #3f3a6d;     /* dividers only, never the edge of a control */
+  --edge: #7d77b3;     /* edges of things you click or type into (3:1) */
+  --thread: #f1ebdc;   /* text: warm on cool */
+  --dim: #b4adc2;      /* quiet text */
+  --puff: #ff7ab5;     /* Hody and actions: wordmark, buttons, links, the active step */
+  --puff-ink: #1c1938; /* text on puff */
+  --cord: #ffd166;     /* decoration (print offset, drawstrings) and the focus ring */
+  --ok: #71ddaf;       /* looks safe; secrets hidden */
+  --warn: #ffa746;     /* check it first; flagged lines */
+  --bad: #fb5c3d;      /* blocked; stopped; refused */
+  --on-status: #1c1938; /* text on ok, warn and bad */
+  --hood-shadow: #120f26;
+  --display: "Bagel Fat One", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) {
+
+@media (prefers-color-scheme: light) {
   :root {
-    --paper: #10191e; --panel: #172329; --ink: #dfe7e4; --muted: #9aaab1; --rule: #2c3b42;
-    --signal: #7fb6dd; --block: #ef8a8f; --warn: #e2b45a; --approve: #8fcf9c; --flag: #3a3216;
-    color-scheme: dark;
+    --fabric: #f4f2fb;
+    --pocket: #ffffff;
+    --well: #fbf9fe;
+    --seam: #dad3e9;
+    --edge: #776e94;
+    --thread: #211e3c;
+    --dim: #5d5574;
+    --puff: #c2337c;
+    --puff-ink: #ffffff;
+    --cord: #f6c343;
+    --ok: #037c58;
+    --warn: #9f5700;
+    --bad: #c12b09;
+    --on-status: #ffffff;
+    color-scheme: light;
   }
+  /* The mascot keeps its own colours in both schemes. */
+  .hoodie { --puff: #ff7ab5; --puff-deep: #e85c9c; --cord: #ffd166; }
+  /* In light, the print offset is a darker gold so it still reads on pale paper. */
+  .puff, .go, .platform input:checked + label { --cord: #e0a92a; }
 }
+
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink);
-  font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 52rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-h1, h2 { font-family: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif; font-weight: 600; line-height: 1.2; }
-h1 { font-size: 2rem; margin: 0 0 .25rem; }
-h2 { font-size: 1.3rem; margin: 2.25rem 0 .6rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
-p { max-width: 68ch; }
-.lede { color: var(--muted); margin-top: 0; }
-a { color: var(--signal); }
-:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
-form.start { display: grid; gap: .9rem; max-width: 34rem; background: var(--panel); padding: 1.25rem; border: 1px solid var(--rule); border-radius: 6px; }
-label { display: grid; gap: .25rem; font-weight: 600; }
-label small { font-weight: 400; color: var(--muted); }
-input, select { font: inherit; padding: .5rem .6rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink); }
-button { font: inherit; font-weight: 600; padding: .6rem 1rem; border: 0; border-radius: 4px; background: var(--signal); color: var(--paper); cursor: pointer; justify-self: start; }
-ol.steps { padding-left: 1.4rem; }
-ol.steps li { color: var(--muted); }
-ol.steps li.done { color: var(--ink); }
-ol.steps li.current { color: var(--signal); font-weight: 600; }
-.verdict { margin: 1.5rem 0; padding: 1rem 1.25rem; border-left: 10px solid var(--muted); background: var(--panel); }
-.verdict strong { display: block; font-family: Charter, Cambria, Georgia, serif; font-size: 1.6rem; }
-.verdict.block { border-color: var(--block); } .verdict.block strong { color: var(--block); }
-.verdict.warn { border-color: var(--warn); } .verdict.warn strong { color: var(--warn); }
-.verdict.approve { border-color: var(--approve); } .verdict.approve strong { color: var(--approve); }
-.finding { margin: .8rem 0; }
-.finding .sev { font-weight: 700; }
-pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: .75rem; overflow-x: auto;
-  font: .85rem/1.45 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; white-space: pre; }
-details { margin: .5rem 0; }
-summary { cursor: pointer; }
-.flag { background: var(--flag); padding: .4rem .6rem; border-radius: 4px; margin: .3rem 0; }
-.rejected { color: var(--block); }
-table { border-collapse: collapse; width: 100%; font-size: .95rem; }
-td, th { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
-.error { color: var(--block); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--fabric);
+  color: var(--thread);
+  font: 1rem/1.6 var(--body);
+}
+main { width: min(100%, 62rem); margin: 0 auto; padding: 0 1.25rem 4rem; flex: 1; }
+p, li { max-width: 70ch; }
+a { color: var(--puff); text-underline-offset: .18em; }
+code { font-family: var(--mono); font-size: .9em; }
+:focus-visible { outline: 3px solid var(--cord); outline-offset: 3px; border-radius: 4px; }
+
+/* ---------- The mascot ---------- */
+
+.hoodie { display: block; overflow: visible; }
+.h-fabric { fill: var(--puff); }
+.h-rib, .h-pocket, .h-rim { fill: var(--puff-deep, #e85c9c); }
+.h-seam { fill: none; stroke: #c94485; stroke-width: 1.4; stroke-linecap: round; }
+.h-shadow { fill: var(--hood-shadow); }
+.h-eye { fill: #f3ecdd; }
+.h-pupil { fill: var(--hood-shadow); }
+.h-cord { fill: none; stroke: var(--cord); stroke-width: 2.4; stroke-linecap: round; }
+.h-aglet { fill: var(--cord); }
+.h-eyes, .h-pupils { transform-box: fill-box; transform-origin: center; }
+
+/* Idle: an occasional blink. Running: the eyes search. Worried: a squint. */
+.is-idle .h-eyes { animation: blink 6s infinite; }
+.is-running .h-pupils { animation: search 1.4s ease-in-out infinite alternate; }
+.is-worried .h-eyes { transform: scaleY(.5); }
+.is-worried .h-pupils { transform: translateY(1.5px); }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.08); } }
+@keyframes search { from { transform: translateX(-2.8px); } to { transform: translateX(2.8px); } }
+
+/* ---------- Masthead and hem ---------- */
+
+.masthead {
+  width: min(100%, 62rem); margin: 0 auto; padding: 1.1rem 1.25rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+}
+.brand { display: flex; align-items: center; gap: .55rem; color: var(--thread); text-decoration: none; }
+.brand .hoodie { width: 2.6rem; filter: drop-shadow(2px 2px 0 var(--cord)); }
+.wordmark { font: 1.9rem/1 var(--display); color: var(--puff); letter-spacing: .01em; }
+.masthead-note { margin: 0; color: var(--dim); font-size: .9rem; }
+
+/* The hem of the hoodie: a ribbed band. */
+.hem {
+  margin-top: 3rem;
+  padding: 2.1rem 1.25rem 1.6rem;
+  color: var(--dim);
+  font-size: .9rem;
+  text-align: center;
+  background:
+    repeating-linear-gradient(90deg, var(--seam) 0 3px, transparent 3px 8px) top / 100% 18px no-repeat;
+}
+.hem p { margin: 0 auto; }
+
+/* ---------- Type ---------- */
+
+.puff {
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: .005em;
+  color: var(--puff);
+  /* A screen print, slightly off register. */
+  text-shadow: .045em .045em 0 var(--cord);
+}
+h1 { margin: 0; }
+h2 { font-size: 1.25rem; font-weight: 750; margin: 2.6rem 0 .7rem; letter-spacing: -.005em; }
+h3 { font-size: 1rem; font-weight: 700; margin: 1.4rem 0 .4rem; }
+.lede { font-size: 1.15rem; color: var(--dim); margin: 1rem 0 0; }
+.sub { color: var(--dim); }
+
+/* ---------- Home: hero ---------- */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(10rem, 17rem) 1fr;
+  gap: 2.5rem;
+  align-items: center;
+  padding: 2.5rem 0 3rem;
+}
+.hero-mascot .hoodie { width: 100%; filter: drop-shadow(8px 8px 0 var(--cord)); }
+.hero h1 { font-size: clamp(2.8rem, 7vw, 5.2rem); }
+
+/* The care label sewn into every hoodie: Hody's promises. */
+.care-label {
+  list-style: none;
+  margin: 1.8rem 0 0;
+  padding: 1rem 1.25rem 1rem 1.25rem;
+  max-width: 34rem;
+  background: var(--thread);
+  color: var(--fabric);
+  border-radius: 2px;
+  outline: 1.5px dashed color-mix(in srgb, var(--fabric) 45%, transparent);
+  outline-offset: -7px;
+  font-size: .95rem;
+  position: relative;
+}
+.care-label li { padding: .2rem 0 .2rem 1.6rem; position: relative; }
+.care-label li::before {
+  content: ""; position: absolute; left: 0; top: .55rem;
+  width: .8rem; height: .8rem; border: 2px solid currentColor; border-radius: 50%;
+}
+
+/* ---------- Home: form ---------- */
+
+.pocket {
+  background: var(--pocket);
+  border: 1px solid var(--seam);
+  border-radius: 22px;
+  padding: 1.6rem;
+}
+.start { display: grid; gap: 1.3rem; }
+.platform { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .75rem; }
+.platform legend { font-weight: 750; font-size: 1.1rem; margin-bottom: .7rem; padding: 0; }
+.platform input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.platform label {
+  flex: 1 1 14rem;
+  padding: .95rem 1.1rem;
+  border: 2px solid var(--edge);
+  border-radius: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s;
+}
+.platform label:hover { border-color: var(--thread); }
+.platform input:checked + label {
+  border-color: var(--puff);
+  background: color-mix(in srgb, var(--puff) 14%, transparent);
+  box-shadow: 4px 4px 0 var(--cord);
+}
+.platform input:focus-visible + label { outline: 3px solid var(--cord); outline-offset: 3px; }
+
+.fields { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
+.field { display: grid; gap: .35rem; }
+.field-name { font-weight: 650; }
+.hint { color: var(--dim); font-size: .88rem; }
+input[type="text"], input:not([type]) {
+  font: inherit;
+  width: 100%;
+  padding: .7rem .85rem;
+  color: var(--thread);
+  background: var(--well);
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+}
+input::placeholder { color: color-mix(in srgb, var(--dim) 70%, transparent); }
+input:focus { border-color: var(--puff); outline: none; }
+input:focus-visible { outline: 3px solid var(--cord); outline-offset: 2px; }
+
+/* Show only what the chosen platform needs (where the browser supports :has). */
+.start:has(#p-docker:checked) .ns,
+.start:has(#p-docker:checked) .for-k8s,
+.start:has(#p-k8s:checked) .for-docker { display: none; }
+.start:has(#p-docker:checked) .fields { grid-template-columns: 1fr; }
+
+.more summary { cursor: pointer; color: var(--dim); font-weight: 600; }
+.more[open] summary { margin-bottom: .8rem; }
+
+.go {
+  justify-self: start;
+  font: 1.25rem/1 var(--display);
+  color: var(--puff-ink);
+  background: var(--puff);
+  border: 0;
+  border-radius: 999px;
+  padding: 1rem 1.7rem 1.05rem;
+  box-shadow: 5px 5px 0 var(--cord);
+  cursor: pointer;
+  transition: transform .12s, box-shadow .12s;
+}
+.go:hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 var(--cord); }
+.go:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--cord); }
+
+/* ---------- Chips ---------- */
+
+.chip {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .12rem .65rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--seam);
+  font-size: .85rem; font-weight: 650; line-height: 1.5;
+  white-space: nowrap;
+}
+.status-running { border-color: var(--puff); color: var(--puff); }
+.status-running::before {
+  content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.status-complete { border-color: var(--ok); color: var(--ok); }
+.status-failed { border-color: var(--bad); color: var(--bad); }
+.verdict-approve.chip { background: var(--ok); border-color: var(--ok); color: var(--on-status); }
+.verdict-warn.chip { background: var(--warn); border-color: var(--warn); color: var(--on-status); }
+.verdict-block.chip { background: var(--bad); border-color: var(--bad); color: var(--on-status); }
+@keyframes pulse { 50% { opacity: .25; } }
+
+/* ---------- Home: history ---------- */
+
+.history h2 { margin-top: 3rem; }
+.runs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--seam); }
+.runs li { max-width: none; border-bottom: 1px solid var(--seam); }
+.run {
+  display: grid;
+  grid-template-columns: 1fr 10.5rem 7rem;
+  gap: .9rem;
+  align-items: center;
+  padding: .85rem .4rem;
+  color: var(--thread);
+  text-decoration: none;
+}
+.run:hover { background: color-mix(in srgb, var(--pocket) 70%, transparent); }
+.run:hover .run-target { color: var(--puff); }
+.run-target { display: grid; gap: .05rem; font-weight: 700; overflow-wrap: anywhere; }
+.run-kind { font-weight: 400; font-size: .85rem; color: var(--dim); }
+.run .chip { justify-self: end; }
+.run-time { color: var(--dim); font-size: .9rem; text-align: right; font-variant-numeric: tabular-nums; }
+.empty { color: var(--dim); }
+
+/* ---------- Diagnosis: header ---------- */
+
+.case { display: flex; gap: 1.6rem; align-items: center; padding: 1.5rem 0 1rem; }
+.case-mascot .hoodie { width: 7.5rem; filter: drop-shadow(5px 5px 0 var(--cord)); }
+.case-kind { margin: 0 0 .35rem; color: var(--dim); font-weight: 600; }
+.case-target { font-size: clamp(2rem, 4.8vw, 3.3rem); overflow-wrap: anywhere; }
+.case-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .9rem 0 0; color: var(--dim); font-size: .92rem; }
+.case-id { font-family: var(--mono); font-size: .85rem; }
+.live { margin: .4rem 0 0; color: var(--dim); font-size: .88rem; }
+
+/* The steps are knots along a drawstring. */
+.drawstring {
+  list-style: none;
+  margin: 1.4rem 0 1.6rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  position: relative;
+  counter-reset: step;
+}
+.drawstring::before {
+  content: ""; position: absolute; left: 7%; right: 7%; top: .8rem; height: 4px;
+  background: var(--cord); border-radius: 4px; opacity: .85;
+}
+.drawstring li {
+  counter-increment: step;
+  position: relative;
+  text-align: center;
+  font-size: .82rem;
+  color: var(--dim);
+  padding-top: 2.3rem;
+  max-width: none;
+}
+.drawstring li::before {
+  content: counter(step);
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  display: grid; place-items: center;
+  font: .8rem/1 var(--body); font-weight: 800;
+  background: var(--fabric); color: var(--dim);
+  border: 3px solid var(--seam);
+}
+.drawstring .step-done { color: var(--thread); }
+.drawstring .step-done::before { background: var(--thread); border-color: var(--thread); color: var(--fabric); }
+.drawstring .step-current { color: var(--puff); font-weight: 750; }
+.drawstring .step-current::before {
+  background: var(--puff); border-color: var(--puff); color: var(--puff-ink);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--puff) 30%, transparent);
+  animation: knot 1.4s ease-in-out infinite;
+}
+.drawstring .step-stopped { color: var(--bad); font-weight: 750; }
+.drawstring .step-stopped::before { content: "!"; background: var(--bad); border-color: var(--bad); color: var(--on-status); }
+@keyframes knot { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--puff) 8%, transparent); } }
+
+/* The verdict is a woven label. */
+.tag {
+  position: relative;
+  margin: 1.6rem 0 1rem;
+  padding: 1.4rem 1.6rem 1.3rem;
+  border-radius: 3px;
+  color: var(--on-status);
+  background: var(--dim);
+  outline: 1.5px dashed color-mix(in srgb, var(--on-status) 55%, transparent);
+  outline-offset: -8px;
+  max-width: 40rem;
+}
+.tag::before {
+  content: ""; position: absolute; top: -10px; left: 2rem; width: 3.2rem; height: 14px;
+  background: inherit; border-radius: 2px 2px 0 0; filter: brightness(.85);
+}
+.tag-word { margin: 0; font-size: 2.4rem; color: inherit; text-shadow: none; }
+.tag-why { margin: .5rem 0 0; }
+.tag.verdict-approve { background: var(--ok); }
+.tag.verdict-warn { background: var(--warn); }
+.tag.verdict-block { background: var(--bad); }
+
+/* ---------- Diagnosis: answer ---------- */
+
+.symptom {
+  font-size: 1.2rem; font-weight: 600; margin: 0;
+  padding-left: 1rem; border-left: 4px solid var(--puff);
+}
+.why { font-size: 1.12rem; margin: 0; }
+.where { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 0; }
+.where .chip { font-family: var(--mono); font-weight: 500; font-size: .82rem; white-space: normal; overflow-wrap: anywhere; }
+.note {
+  padding: .8rem 1rem; border-radius: 12px;
+  border: 1.5px solid var(--bad); color: var(--thread);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+.error {
+  margin: 0; padding: .7rem .9rem; border-radius: 12px; font-weight: 600;
+  border: 1.5px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+.checks li, .warnings li { margin: .3rem 0; }
+
+/* ---------- Evidence ---------- */
+
+.clue { border: 1px solid var(--seam); border-radius: 14px; margin: .55rem 0; background: var(--pocket); }
+.clue summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
+  padding: .7rem 1rem; cursor: pointer; list-style: none;
+}
+.clue summary::-webkit-details-marker { display: none; }
+.clue summary::before {
+  content: ""; width: .5rem; height: .5rem; flex: none;
+  border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim);
+  transform: rotate(-45deg); transition: transform .15s;
+}
+.clue[open] summary::before { transform: rotate(45deg); }
+.clue-id {
+  font: .8rem/1 var(--body); font-weight: 800;
+  padding: .3rem .5rem; border-radius: 6px; background: var(--thread); color: var(--fabric);
+}
+.clue-tool { color: var(--thread); }
+.chip.hidden { border-color: var(--ok); color: var(--ok); }
+.chip.flagged { border-color: var(--warn); color: var(--warn); }
+.clue pre { margin: 0 .6rem .6rem; }
+.flag {
+  margin: 0 .6rem .6rem; padding: .55rem .8rem; border-radius: 10px; font-size: .9rem;
+  border: 1.5px dashed var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent);
+  overflow-wrap: anywhere;
+}
+
+pre {
+  font: .84rem/1.5 var(--mono);
+  background: var(--well);
+  border: 1px solid var(--seam);
+  border-radius: 12px;
+  padding: .85rem 1rem;
+  overflow-x: auto;
+  white-space: pre;
+  tab-size: 4;
+}
+
+/* ---------- Fix and review ---------- */
+
+.fix .sub { margin-top: 0; }
+.diff { padding: .6rem 0; }
+.diff span { display: block; padding: 0 1rem; min-height: 1.5em; }
+.d-file { color: var(--dim); }
+.d-hunk { color: var(--dim); }
+.d-add { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--thread); box-shadow: inset 3px 0 0 var(--ok); }
+.d-del { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--thread); box-shadow: inset 3px 0 0 var(--bad); }
+.explain { font-size: 1.02rem; }
+
+.critic {
+  margin: 0 0 1rem; padding: .9rem 1.1rem;
+  border-radius: 0 14px 14px 14px; background: var(--pocket); border: 1px solid var(--seam);
+}
+.critic p { margin: 0; }
+.critic::before { content: "The AI critic"; display: block; font-weight: 750; font-size: .85rem; color: var(--dim); margin-bottom: .3rem; }
+.rule { padding: .9rem 1.1rem; margin: .7rem 0; border-radius: 14px; border: 1.5px solid var(--seam); }
+.rule p { margin: .25rem 0; }
+.rule-name { display: flex; align-items: center; gap: .6rem; }
+.sev-block { border-color: var(--bad); }
+.sev-block .sev { background: var(--bad); border-color: var(--bad); color: var(--on-status); }
+.sev-warn { border-color: var(--warn); }
+.sev-warn .sev { background: var(--warn); border-color: var(--warn); color: var(--on-status); }
+
+/* ---------- The trail ---------- */
+
+.guesses li { margin: .3rem 0; }
+.from { color: var(--dim); font-size: .88rem; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th { text-align: left; font-weight: 700; color: var(--dim); padding: .5rem .6rem; border-bottom: 2px solid var(--seam); }
+td { padding: .55rem .6rem; border-bottom: 1px solid var(--seam); vertical-align: top; }
+.args { color: var(--dim); font-size: .88rem; }
+.rejected { color: var(--bad); font-weight: 600; }
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 44rem) {
+  .masthead-note { display: none; }
+  .hero { grid-template-columns: 1fr; gap: 1.2rem; padding-top: 1rem; }
+  .hero-mascot .hoodie { width: 9rem; }
+  .fields { grid-template-columns: 1fr; }
+  .run { grid-template-columns: 1fr auto; }
+  .run-time { grid-column: 1 / -1; text-align: left; }
+  .case { flex-direction: column; align-items: flex-start; gap: 1rem; }
+  .case-mascot .hoodie { width: 5rem; }
+  .drawstring { grid-template-columns: 1fr; gap: .9rem; }
+  .drawstring::before { left: .8rem; right: auto; top: .4rem; bottom: .4rem; width: 4px; height: auto; }
+  .drawstring li { text-align: left; padding: .2rem 0 0 2.6rem; }
+  .drawstring li::before { left: .9rem; top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

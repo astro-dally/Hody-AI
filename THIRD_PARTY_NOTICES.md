@@ -61,3 +61,11 @@ The Go standard library is BSD-3-Clause (Copyright The Go Authors).
 | sigs.k8s.io/randfill | v1.0.0 | Apache-2.0 |
 | sigs.k8s.io/structured-merge-diff/v6 | v6.4.2 | Apache-2.0 |
 | sigs.k8s.io/yaml | v1.6.0 | BSD-3-Clause |
+
+## Font
+
+The web page's display face, **Bagel Fat One** (Copyright 2022 The Bagel
+Fat Project Authors, https://github.com/JAMO-TYPEFACE/BagelFat), is
+embedded as a Latin subset in `internal/web/static/fonts/` under the SIL
+Open Font License 1.1, whose full text is in
+`internal/web/static/fonts/OFL.txt`. Body text uses the system's own fonts.
