@@ -30,6 +30,9 @@ evidence, and safety-reviews any fix it suggests.
 **Hody only reads.** It never changes your containers, cluster or files, and
 it never applies a fix. You decide.
 
+Why build it? Read the story:
+[Stop pasting your logs into a chatbot](https://medium.com/@astro_dally/stop-pasting-your-logs-into-a-chatbot-f24932e8310c).
+
 <p align="center">
   <img src="docs/images/web-diagnosis.png" alt="Hody's web page showing a diagnosis: the hoodie mascot, the steps as knots on a drawstring, a green care label saying the fix looks safe, what failed, why, the cited evidence and a coloured diff" width="720">
 </p>
