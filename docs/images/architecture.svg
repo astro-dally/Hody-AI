@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 700" role="img" aria-labelledby="t d">
+  <title id="t">How Hody works</title>
+  <desc id="d">Hody reads clues from your container or pod with read-only tools. Every clue passes the gateway, which hides secrets, flags injected instructions and numbers the evidence, before the AI model sees it. The model may ask for more clues, read-only and only for the chosen target. Hody checks the model's answer against the evidence, builds the fix as a real diff, and reviews it with 11 safety rules and a separate AI critic. You get the cause, the proof and a reviewed fix; nothing is applied.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#b4adc2"/>
+    </marker>
+    <marker id="ap" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#ff7ab5"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #f1ebdc; }
+      .h1 { font-size: 30px; font-weight: 800; }
+      .sub { font-size: 15px; fill: #b4adc2; }
+      .zone { font-size: 13px; font-weight: 700; fill: #b4adc2; }
+      .step { font-size: 16px; font-weight: 700; }
+      .note { font-size: 13px; fill: #b4adc2; }
+      .num { font-size: 13px; font-weight: 800; fill: #1c1938; }
+      .lbl { font-size: 12.5px; fill: #b4adc2; }
+      .pink { fill: #ff7ab5; }
+      .box { fill: #16132d; stroke: #3f3a6d; stroke-width: 1.5; }
+      .line { stroke: #b4adc2; stroke-width: 2; fill: none; }
+      .pline { stroke: #ff7ab5; stroke-width: 2.5; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="960" height="700" rx="24" fill="#1c1938"/>
+
+  <!-- title, with the mascot -->
+  <g transform="translate(40 30) scale(0.42)">
+    <path fill="#ff7ab5" d="M33 54 C20 60 14 78 13 101 L27 103 C28 88 31 76 38 68 Z M87 54 C100 60 106 78 107 101 L93 103 C92 88 89 76 82 68 Z M31 52 C40 46 50 44 60 44 C70 44 80 46 89 52 L93 105 C80 109 40 109 27 105 Z M60 7 C37 7 26 25 29 47 C33 60 46 65 60 65 C74 65 87 60 91 47 C94 25 83 7 60 7 Z"/>
+    <ellipse fill="#e85c9c" cx="60" cy="38.5" rx="22.5" ry="24"/>
+    <ellipse fill="#120f26" cx="60" cy="38" rx="18.5" ry="20"/>
+    <ellipse fill="#f3ecdd" cx="52.5" cy="38" rx="4.6" ry="5.8"/><ellipse fill="#f3ecdd" cx="67.5" cy="38" rx="4.6" ry="5.8"/>
+    <circle fill="#120f26" cx="53.4" cy="39.2" r="2.3"/><circle fill="#120f26" cx="68.4" cy="39.2" r="2.3"/>
+    <path stroke="#ffd166" stroke-width="2.6" stroke-linecap="round" fill="none" d="M52.5 60 L50 82 M67.5 60 L70 82"/>
+  </g>
+  <text class="h1" x="102" y="64">How Hody works</text>
+  <text class="sub" x="102" y="90">Everything the AI sees passes the gateway first. Nothing is ever applied.</text>
+
+  <!-- your system -->
+  <text class="zone" x="40" y="140">YOUR SYSTEM</text>
+  <rect x="40" y="152" width="170" height="150" rx="16" fill="#28244b" stroke="#7d77b3" stroke-width="1.5"/>
+  <rect x="52" y="172" width="146" height="40" rx="8" class="box"/>
+  <text x="125" y="197" text-anchor="middle" font-size="14" font-weight="700">Docker container</text>
+  <rect x="52" y="222" width="146" height="40" rx="8" class="box"/>
+  <text x="125" y="247" text-anchor="middle" font-size="14" font-weight="700">Kubernetes pod</text>
+  <text class="note" x="125" y="288" text-anchor="middle">never changed</text>
+
+  <!-- hody -->
+  <text class="zone" x="250" y="140">HODY, ON YOUR MACHINE</text>
+  <rect x="250" y="152" width="430" height="458" rx="18" fill="#28244b" stroke="#7d77b3" stroke-width="1.5"/>
+
+  <rect x="276" y="174" width="378" height="62" rx="12" class="box"/>
+  <circle cx="300" cy="205" r="12" fill="#f1ebdc"/><text class="num" x="300" y="210" text-anchor="middle">1</text>
+  <text class="step" x="324" y="200">Collect clues</text>
+  <text class="note" x="324" y="221">status, logs, events and config, with read-only tools</text>
+
+  <rect x="276" y="256" width="378" height="80" rx="12" fill="#16132d" stroke="#ff7ab5" stroke-width="2.5"/>
+  <circle cx="300" cy="296" r="12" fill="#ff7ab5"/><text class="num" x="300" y="301" text-anchor="middle">2</text>
+  <text class="step pink" x="324" y="285">The gateway</text>
+  <text class="note" x="324" y="306">hides passwords and keys as [SECRET_1],</text>
+  <text class="note" x="324" y="324">flags injected instructions, numbers each clue</text>
+
+  <rect x="276" y="356" width="378" height="62" rx="12" class="box"/>
+  <circle cx="300" cy="387" r="12" fill="#f1ebdc"/><text class="num" x="300" y="392" text-anchor="middle">4</text>
+  <text class="step" x="324" y="382">Check the answer</text>
+  <text class="note" x="324" y="403">cited evidence must exist and show the failure</text>
+
+  <rect x="276" y="438" width="378" height="62" rx="12" class="box"/>
+  <circle cx="300" cy="469" r="12" fill="#f1ebdc"/><text class="num" x="300" y="474" text-anchor="middle">5</text>
+  <text class="step" x="324" y="464">Build the fix</text>
+  <text class="note" x="324" y="485">the AI's line edits become a real diff</text>
+
+  <rect x="276" y="520" width="378" height="66" rx="12" class="box"/>
+  <circle cx="300" cy="553" r="12" fill="#f1ebdc"/><text class="num" x="300" y="558" text-anchor="middle">6</text>
+  <text class="step" x="324" y="547">Review the fix</text>
+  <text class="note" x="324" y="568">11 safety rules + a separate AI critic; stricter wins</text>
+
+  <!-- flow inside hody -->
+  <path class="line" d="M465 236 L465 252" marker-end="url(#a)"/>
+  <path class="line" d="M465 418 L465 434" marker-end="url(#a)"/>
+  <path class="line" d="M465 500 L465 516" marker-end="url(#a)"/>
+
+  <!-- system to hody -->
+  <path class="line" d="M210 205 L272 205" marker-end="url(#a)"/>
+  <text class="lbl" x="241" y="196" text-anchor="middle">read only</text>
+
+  <!-- trust line -->
+  <path d="M712 150 L712 612" stroke="#ff7ab5" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <text class="lbl pink" x="704" y="632" text-anchor="end">secrets never cross this line</text>
+
+  <!-- the ai -->
+  <text class="zone" x="744" y="140">AI MODEL</text>
+  <rect x="744" y="152" width="176" height="300" rx="16" fill="#28244b" stroke="#7d77b3" stroke-width="1.5"/>
+  <circle cx="768" cy="182" r="12" fill="#f1ebdc"/><text class="num" x="768" y="187" text-anchor="middle">3</text>
+  <text class="step" x="788" y="188">Diagnose</text>
+  <text class="note" x="762" y="222">makes a first guess</text>
+  <text class="note" x="762" y="244">asks for more clues</text>
+  <text class="note" x="762" y="262">(up to 8, read-only,</text>
+  <text class="note" x="762" y="280">this target only)</text>
+  <text class="note" x="762" y="302">names the cause and</text>
+  <text class="note" x="762" y="320">cites the evidence</text>
+  <text class="note" x="762" y="342">suggests line edits</text>
+  <text class="note" x="762" y="378">local (Ollama) or any</text>
+  <text class="note" x="762" y="396">OpenAI-compatible API</text>
+
+  <!-- hody to ai and back -->
+  <path class="pline" d="M654 290 L740 290" marker-end="url(#ap)"/>
+  <text class="lbl" x="697" y="281" text-anchor="middle">evidence</text>
+  <path class="line" d="M744 400 C722 400 700 387 658 387" marker-end="url(#a)"/>
+  <text class="lbl" x="700" y="373" text-anchor="middle">answer</text>
+  <path class="line" d="M890 152 C890 104 650 104 628 168" marker-end="url(#a)" stroke-dasharray="5 4"/>
+  <text class="lbl" x="770" y="100" text-anchor="middle">asks for a clue</text>
+
+  <!-- you -->
+  <path class="line" d="M465 586 L465 646" marker-end="url(#a)"/>
+  <rect x="236" y="650" width="458" height="38" rx="19" fill="#f1ebdc"/>
+  <text x="465" y="675" text-anchor="middle" font-size="15" font-weight="700" fill="#1c1938" style="fill:#1c1938">You get the cause, the proof and a reviewed fix</text>
+</svg>

@@ -1,0 +1,49 @@
+name: New failure type
+description: A container or pod failure Hody should learn to diagnose
+labels: [scenario]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! A good failure type is one people hit in real life and that the evidence can explain.
+        Don't paste real secrets; make up fake ones.
+  - type: input
+    id: name
+    attributes:
+      label: The failure, in a few words
+      placeholder: e.g. Health check failing
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Docker, Kubernetes]
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to make it happen
+      description: The commands or manifest that create the broken container or pod.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What the evidence shows
+      description: The status, exit code, events or log lines that tell this failure apart from others.
+    validations:
+      required: true
+  - type: textarea
+    id: answer
+    attributes:
+      label: The cause and the fix
+      description: The faulty object and setting, and what the fix changes.
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Building it
+      options:
+        - label: I'd like to build this scenario myself (see CONTRIBUTING.md, "Adding a failure type")

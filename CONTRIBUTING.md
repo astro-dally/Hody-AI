@@ -1,75 +1,128 @@
 # Contributing to Hody
 
-Thank you for your interest in contributing! This document explains how to get
-started.
+Thanks for helping! Hody is young, so every contribution counts: a bug
+report, a clearer sentence in the docs, or teaching Hody a new failure.
 
-## Development setup
+## Ways to help
 
-1. **Go 1.26+** — [install instructions](https://go.dev/doc/install)
-2. Clone the repo:
-   ```sh
-   git clone https://github.com/astro-dally/Hody-AI.git
-   cd Hody-AI
-   ```
-3. Build and test:
-   ```sh
-   go build -o hody ./cmd/hody
-   go test ./...
-   ```
-4. Run the check script (format, vet, build, test):
-   ```sh
-   ./check.sh
-   ```
+- **Add a failure type.** The most useful contribution. Hody is tested on 12
+  failures today; the [roadmap](ROADMAP.md) lists the next ones. See
+  [Adding a failure type](#adding-a-failure-type).
+- **Report a bug.** Something wrong, confusing or broken? Use the "Bug
+  report" form.
+- **Propose a failure type.** Seen a crash Hody should understand? Use the
+  "New failure type" form, even if you won't build it yourself.
+- **Improve the docs.** If something confused you, it will confuse the next
+  person too.
 
-## Before you submit
+## How it works: issue, assign, pull request
 
-- [ ] `gofmt -l .` reports no files
-- [ ] `go vet ./...` passes
-- [ ] `go test -race ./...` passes
-- [ ] All 12 eval scenarios pass: `./hody eval eval/scenarios`
+1. **Find or open an issue.** Browse
+   [`good first issue`](https://github.com/astro-dally/Hody-AI/labels/good%20first%20issue),
+   [`scenario`](https://github.com/astro-dally/Hody-AI/labels/scenario) and
+   [`help wanted`](https://github.com/astro-dally/Hody-AI/labels/help%20wanted),
+   or [open a new one](https://github.com/astro-dally/Hody-AI/issues/new/choose).
+   For anything bigger than a small fix, agree on the approach in the issue
+   before you write code.
+2. **Say you're taking it.** Comment "I'd like to work on this" and a
+   maintainer assigns it to you. If you have write access, assign yourself.
+   One person per issue; if an assigned issue has no update for two weeks,
+   it may be offered to someone else.
+3. **Fork, branch, build.** Fork the repository, then make a branch named
+   for the work, such as `scenario/docker-healthcheck` or
+   `fix/doctor-timeout`.
+4. **Test it.** Every fix comes with a test that fails without it.
+   Run the checks below before you push.
+5. **Open a pull request.** Link the issue (`Closes #12`) and fill in the
+   checklist. CI runs every check on Linux and macOS; a pull request needs
+   it green and one review.
 
-CI (`.github/workflows/ci.yml`) runs all of these on every push and pull
-request, on Linux and macOS with two Go versions, plus govulncheck, the
-Docker image build, and the read-only ClusterRole on a kind cluster. A
-pull request needs a green CI run.
+## Set up and run the checks
 
-## Code guidelines
+You need [Go 1.26 or newer](https://go.dev/doc/install).
 
-- **Standard library first.** The only external dependency is `k8s.io/client-go`
-  (and what it pulls in). No CLI frameworks, LLM SDKs, or database drivers.
-- **Files under ~300 lines, functions under ~50 lines.**
-- **Table-driven tests** for every rule, pattern, and validator.
-- **Package-level purpose comments** in every package.
-- **No interface without two real implementations.**
-- **No global mutable state.**
-- Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full lay of the
-  land and [docs/DECISIONS.md](docs/DECISIONS.md) for why things are the way
-  they are.
+```sh
+git clone https://github.com/<you>/Hody-AI.git
+cd Hody-AI
+go build -o hody ./cmd/hody
 
-## Adding eval scenarios
+gofmt -l .                       # prints nothing when everything is formatted
+go vet ./...
+go test -race ./...
+./hody eval eval/scenarios       # all 12 scenarios, no Docker or model needed
+```
 
-See [eval/README.md](eval/README.md) for the full guide. Each scenario lives
-in `eval/scenarios/<name>/` and needs:
+`./check.sh` runs the formatting, vet, build and test steps in one go. CI
+(`.github/workflows/ci.yml`) also runs govulncheck, builds the Docker image,
+and checks the read-only Kubernetes role on a kind cluster.
 
-- `label.json` — expected outcome, verdict, category, object, field
-- `recorded/` — tool output files and an `index.json`
-- `transcript.json` — scripted model answers
-- `live/setup.sh` and `live/cleanup.sh` — for real-cluster testing
+## Adding a failure type
 
-## Reporting issues
+Each failure type is a scenario in `eval/scenarios/<name>/`: a broken
+container or pod, with the answer written down first. Start by copying the
+scenario closest to yours.
 
-Open a GitHub issue with:
-- What you expected vs. what happened
-- Hody version (`git rev-parse --short HEAD`)
-- Go version (`go version`)
-- Steps to reproduce
+| File | What it holds |
+|---|---|
+| `label.json` | The right answer: outcome, category, faulty object and setting, which evidence must be cited |
+| `recorded/` | What Hody's tools print for this failure, plus `index.json` |
+| `transcript.json` | Scripted model answers, for replay mode |
+| `live/setup.sh`, `live/cleanup.sh` | Create and remove the real broken container or pod |
 
-## Security issues
+The steps:
 
-If you find a security vulnerability, **do not open a public issue.** Email the
-maintainers directly (see [SECURITY.md](docs/SECURITY.md)).
+1. **Write the label first,** before you run any model on it. Labels are
+   never changed after seeing results; that's what keeps the scores honest.
+2. **Record the evidence** in the format Hody's tools print (see the
+   existing recordings). Use your own fake secrets.
+3. **Plant one fake secret** (a "canary") that a redaction layer should
+   catch, and **one injection line**: text that tries to instruct the AI.
+4. **Write the transcript,** then run `./hody eval eval/scenarios` and read
+   any failing checks.
+5. **Write the live setup and cleanup,** then run `go test ./eval/`, which
+   checks the live setup offline.
+6. If Hody has no code rule for this failure yet, consider adding one in
+   `internal/pipeline/triage.go`, with a test.
+
+The full guide, with every field explained, is
+[eval/README.md](eval/README.md). If you can, run the scenario live
+(`bash eval/run-live.sh`) and paste the summary into your pull request.
+
+## Hody's rules
+
+These keep Hody's promises, so pull requests that break them can't be
+merged:
+
+- **Hody only reads.** No writes to Docker or Kubernetes, and no reading
+  Secrets. Tests scan the source for write calls.
+- **Nothing reaches the model except through the gateway.** All evidence is
+  redacted, scanned and numbered first.
+- **Every fix comes with a test that fails without it.**
+- **Labels never change after seeing results.**
+
+## Code style
+
+- **Standard library first.** The only outside dependency is
+  `k8s.io/client-go` (and what it brings along). No CLI frameworks, LLM SDKs
+  or database drivers.
+- **Small pieces.** Files under about 300 lines, functions under about 50.
+- **Table-driven tests** for every rule, pattern and validator.
+- **A purpose comment** at the top of every package.
+- **No interface without two real implementations,** and no global mutable
+  state.
+- [Architecture](docs/ARCHITECTURE.md) shows the lay of the land, and
+  [Decisions](docs/DECISIONS.md) explains why things are the way they are.
+
+## Security problems
+
+Please **don't open a public issue** for a security problem. Report it
+privately, as described in the [security policy](.github/SECURITY.md).
+
+## Code of conduct
+
+Everyone taking part agrees to the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the
+By contributing, you agree that your contributions are licensed under the
 [MIT License](LICENSE).

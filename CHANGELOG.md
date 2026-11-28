@@ -4,6 +4,18 @@ All notable changes to Hody are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Documentation
+
+- A shorter README with an architecture diagram, a clear list of the 12
+  failures Hody is tested on, and how to contribute.
+- New: a getting-started guide (install to first diagnosis, Kubernetes,
+  running in a container, troubleshooting), a roadmap of the next failure
+  types, a code of conduct, and a "New failure type" issue form.
+- CONTRIBUTING describes the issue, assign, pull request flow and how to
+  add a failure type.
+
 ## [0.2.0] - 2026-11-29
 
 ### Changed
