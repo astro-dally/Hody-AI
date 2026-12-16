@@ -161,6 +161,13 @@ func findByKeyName(text string) []string {
 			}
 		}
 		if isSecretKey(key) && plausibleValue(value) {
+			// For unquoted values in prose (e.g. "DB_PASSWORD=secret?"), drop
+			// trailing sentence punctuation so the secret itself is remembered.
+			if loc[8] >= 0 {
+				if trimmed := strings.TrimRight(value, "?.!"); trimmed != value && plausibleValue(trimmed) {
+					value = trimmed
+				}
+			}
 			out = append(out, value)
 		}
 		pos += max(vStart, loc[3])
