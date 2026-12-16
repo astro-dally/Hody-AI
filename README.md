@@ -14,9 +14,10 @@
 </p>
 
 <p align="center">
-  <a href="docs/GETTING_STARTED.md">Getting started</a> ·
+  <a href="docs/guides/getting-started.md">Getting started</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#what-hody-can-diagnose">What it diagnoses</a> ·
+  <a href="docs/README.md">Docs</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
@@ -49,7 +50,7 @@ hody diagnose docker my-container        # or: hody serve, for the web page
 hody voice --file query.wav              # or ask by voice (mic / WAV -> answer.wav)
 ```
 
-New to Hody? **[Getting started](docs/GETTING_STARTED.md)** takes you from
+New to Hody? **[Getting started](docs/guides/getting-started.md)** takes you from
 install to your first diagnosis in about ten minutes, using a container that
 crashes on purpose.
 
@@ -70,7 +71,7 @@ Hody makes five promises:
 | **"I don't know" is allowed** | When the evidence doesn't show a cause, Hody should say so instead of guessing. |
 
 These are design goals backed by tests, not guarantees.
-[Security](docs/SECURITY.md) lists what each promise covers, and what it doesn't.
+[Security](docs/security/threat-model.md) lists what each promise covers, and what it doesn't.
 
 ## What Hody can diagnose
 
@@ -92,7 +93,7 @@ Kubernetes:
 every check. Across four runs, no planted secret reached the AI in 194
 requests, and all 48 planted injection lines were caught. The open problem:
 in the "no findable cause" case the AI still names a cause.
-[Full results](docs/LIVE_EVAL.md).
+[Full results](docs/eval/live-eval.md).
 
 **More failures are coming.** The [roadmap](ROADMAP.md) lists the next ones,
 and each is a good way to contribute.
@@ -110,7 +111,7 @@ zero-key local **faster-whisper + Piper** sidecar, plus a mic button in `hody se
 hody voice --file query.wav --out answer.wav
 ```
 
-See [Voice mode](docs/voice-mode.md) for provider setup, architecture,
+See [Voice mode](docs/voice/voice-mode.md) for provider setup, architecture,
 cluster-aware transcript correction, and evaluation results.
 
 ## Install
@@ -119,7 +120,7 @@ cluster-aware transcript correction, and evaluation results.
 |---|---|
 | **macOS** | `brew install astro-dally/tap/hody` |
 | **Linux, macOS, Windows** | Download from [Releases](https://github.com/astro-dally/Hody-AI/releases), check it against `checksums.txt`, put `hody` on your PATH |
-| **Container image** | `docker pull ghcr.io/astro-dally/hody` (for Kubernetes and CI; see [Getting started](docs/GETTING_STARTED.md#run-hody-in-a-container-or-a-cluster)) |
+| **Container image** | `docker pull ghcr.io/astro-dally/hody` (for Kubernetes and CI; see [Getting started](docs/guides/getting-started.md#run-hody-in-a-container-or-a-cluster)) |
 | **From source** | `git clone https://github.com/astro-dally/Hody-AI && cd Hody-AI && go build -o hody ./cmd/hody` (Go 1.26+) |
 
 Hody needs Docker or a Kubernetes cluster to diagnose, and an AI model: a
@@ -143,19 +144,21 @@ Found a security problem? Report it [privately](.github/SECURITY.md).
 
 ## Documentation
 
+See [`docs/README.md`](docs/README.md) for the full index.
+
 | Guide | What's inside |
 |---|---|
-| [Getting started](docs/GETTING_STARTED.md) | Install, set up a model, your first diagnosis, troubleshooting |
-| [Usage](docs/USAGE.md) | Every command and option, with walkthroughs |
-| [Voice mode](docs/voice-mode.md) | Voice mode setup (Sarvam & local), architecture, and eval results |
-| [Architecture](docs/ARCHITECTURE.md) | How the pipeline and the gateway work inside |
-| [Security](docs/SECURITY.md) | The threat model: what each promise covers, and its limits |
-| [Live results](docs/LIVE_EVAL.md) | The recorded live run; earlier runs in `docs/live-runs/` |
-| [Build report](docs/BUILD_REPORT.md) | Every finding and fix, including what failed |
-| [Design](docs/DESIGN.md) | The mascot, the colour system and its contrast checks |
+| [Getting started](docs/guides/getting-started.md) | Install, set up a model, your first diagnosis, troubleshooting |
+| [Usage](docs/guides/usage.md) | Every command and option, with walkthroughs |
+| [Voice mode](docs/voice/voice-mode.md) | Voice mode setup (Sarvam & local), architecture, and eval results |
+| [Architecture](docs/architecture/overview.md) | How the pipeline and the gateway work inside |
+| [Security](docs/security/threat-model.md) | The threat model: what each promise covers, and its limits |
+| [Live results](docs/eval/live-eval.md) | The recorded live run; earlier runs in `docs/eval/live-runs/` |
+| [Build report](docs/reports/build-report.md) | Every finding and fix, including what failed |
+| [Design](docs/architecture/design.md) | The mascot, the colour system and its contrast checks |
 | [Roadmap](ROADMAP.md) | What's next |
 | [Changelog](CHANGELOG.md) | What changed in each release |
-| [Releasing](docs/RELEASING.md) | How releases are built and published |
+| [Releasing](docs/guides/releasing.md) | How releases are built and published |
 
 Hody is one Go binary. Its only dependency outside the standard library is
 the Kubernetes client, and it has no LLM SDK: it speaks the OpenAI-compatible

@@ -28,7 +28,7 @@ Anything that breaks one of Hody's promises, for example:
 
 The threat model, and the limits Hody already documents (heuristic
 redaction and injection scanning, text-based policy rules), are in
-[docs/SECURITY.md](../docs/SECURITY.md).
+[docs/security/threat-model.md](../docs/security/threat-model.md).
 
 ## Supported versions
 

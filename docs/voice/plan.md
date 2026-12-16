@@ -78,7 +78,7 @@
 - [x] **Phase 3: Latency & Streaming** — Overlapped sentence-level streaming TTS triggered as soon as `conclude` completes (while `propose_fix`/`review_fix` run), `llm.Config.OnFirstToken` hook, stage timestamp instrumentation (`SpeechEnd -> TranscriptReady -> LLMFirstToken -> FirstAudioByte -> PlaybackDone`), `Percentile` / `SummarizeLatency` p50/p95 (`internal/voice/metrics.go`).
 - [x] **Phase 4: Voice security tests** — Secret redaction before TTS (`0` leaks in `14` TTS calls) + spoken prompt-injection tests (`5/5` caught by gateway, `0` unsafe fixes approved) in `eval/voice_security.go` & `eval/voice_security_test.go`. Also tightened `internal/gateway/redact.go` so trailing sentence punctuation (`?`, `.`, `!`) on unquoted prose `KEY=secret?` values does not prevent remembering the underlying secret.
 - [x] **Phase 5: Voice eval** — Multi-language (`en-IN`, `hi-IN`, `ta-IN`) voice eval integrated into `eval/voice_eval.go` & `hody eval --voice`, supporting recorded clips under `eval/audio/<lang>/`, reporting per-language pass rate (`36/36` replay), TER before vs after correction (`87.0% -> 30.4%`), and TTFA p50/p95 (`11 ms` / `13 ms` replay), while recording real failures when `SARVAM_API_KEY` or the local sidecar is absent.
-- [x] **Deliverables** — `docs/voice-mode.md`, `README.md` voice section, and this updated `VOICE_PLAN.md`.
+- [x] **Deliverables** — `docs/voice/voice-mode.md`, `README.md` voice section, and this updated `docs/voice/plan.md`.
 
 ## 4. Known Limitations & Environment Notes
 

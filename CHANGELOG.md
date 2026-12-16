@@ -30,7 +30,7 @@ follow [Semantic Versioning](https://semver.org/).
 - Colour follows one job per colour, built in OKLCH and checked in both
   schemes: all text at least 4.5:1, the edges of inputs and toggles at
   least 3:1 (they were 1.5:1), brand pink set apart from "blocked", and
-  yellow kept for decoration (docs/DESIGN.md).
+  yellow kept for decoration (`docs/architecture/design.md`).
 - `hody` on its own, at a terminal, greets you with the same hoodie as pixel
   art, in the richest colours the terminal reports (true colour, 256 or
   16); with `NO_COLOR` or in a pipe it prints plain text.
@@ -47,7 +47,7 @@ follow [Semantic Versioning](https://semver.org/).
 ## [0.1.0] - 2026-11-28
 
 The first release: the version measured in the final live evaluation
-(`docs/LIVE_EVAL.md`), plus the commands and packaging below.
+(`docs/eval/live-eval.md`), plus the commands and packaging below.
 
 ### Diagnosis
 

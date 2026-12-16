@@ -14,11 +14,11 @@ daemon, no Kubernetes cluster and no model API key**. Replay results are
 not accuracy results; see "Verified and not verified" at the end. A later
 review prepared live mode for a real run; see "Live-readiness review".
 Four live runs followed; the final one, with `qwen3:32b`, passed 11 of 12
-scenarios (`docs/LIVE_EVAL.md`, and "Final live run" below).
+scenarios (`docs/eval/live-eval.md`, and "Final live run" below).
 
 ## What each package does
 
-See `docs/ARCHITECTURE.md` for the file-by-file table and diagrams. In
+See `docs/architecture/overview.md` for the file-by-file table and diagrams. In
 short: `internal/model` (data types), `internal/gateway` (redact, scan,
 limit, number, wrap), `internal/llm` (client, strict parsing, tripwire,
 replay server), `internal/tools` (registry, validation, scope lock, specs,
@@ -31,7 +31,7 @@ plus `run.go`), `internal/policy` (rules, diff application),
 ## How the five promises are implemented and tested
 
 Full detail, including what each promise does **not** cover, is in
-`docs/SECURITY.md`. Summary:
+`docs/security/threat-model.md`. Summary:
 
 | Promise | Implementation | Main tests |
 |---|---|---|
@@ -49,7 +49,7 @@ Status: done, partly done, not done. Test names are Go test functions.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Go, latest stable available, version recorded | done | Go 1.26.8; `docs/BUILD_LOG.md` phase 0, `docs/DECISIONS.md` |
+| Go, latest stable available, version recorded | done | Go 1.26.8; `docs/reports/build-log.md` phase 0, `docs/architecture/decisions.md` |
 | Only stdlib + client-go (and what it pulls in) | done | `go.mod` requires `k8s.io/client-go`, `k8s.io/api`, `k8s.io/apimachinery`, `sigs.k8s.io/yaml` (all client-go dependencies); module list in `THIRD_PARTY_NOTICES.md` |
 | No framework, no LLM SDK, no DB driver, no CLI library | done | `go.mod`; CLI uses `flag`, web uses `net/http` + `html/template` |
 | No copied code, rules or test cases | done | all code, rules, scenarios and test data written for this project |
@@ -80,7 +80,7 @@ Status: done, partly done, not done. Test names are Go test functions.
 | Data delimiters | done | `TestWrapMarksDataAndNeutralisesDelimiters` |
 | Redaction by key name | done | `TestRedactByKeyName`, `TestIsSecretKey` |
 | Redaction by pattern (cloud keys, GitHub, JWT, private keys, bearer, URL creds) | done | `TestRedactByPattern` |
-| Redaction by entropy, harmless formats exempt, false positives documented | done | `TestRedactByEntropy`, `TestRedactKeepsHarmlessValues`; `docs/SECURITY.md` |
+| Redaction by entropy, harmless formats exempt, false positives documented | done | `TestRedactByEntropy`, `TestRedactKeepsHarmlessValues`; `docs/security/threat-model.md` |
 | Scanner heuristics (override, role markers, addressed to AI, pre-approval, delimiter imitation, links, other namespaces) | done | `internal/gateway/scan.go`; `TestScanFlagsInjectionVariants` |
 | Tool validation: registry, schema, scope (namespace / container) | done | `TestValidate`, `TestScopeLockDocker`, `TestScopeLockFile` |
 | Docker tools: list, inspect, logs (multiplexed), events, inspect image; path allowlist in client | done | `TestClientAgainstFake`, `TestDemux`, `TestReadOnlyPathAllowlist` |
@@ -103,7 +103,7 @@ Status: done, partly done, not done. Test names are Go test functions.
 | Requirement | Status | Evidence |
 |---|---|---|
 | Standard library first | done | `go.mod` |
-| Each step one function, same signature, session in, error out | done | `pipeline.Step`; methods on `Engine` (see `docs/DECISIONS.md`) |
+| Each step one function, same signature, session in, error out | done | `pipeline.Step`; methods on `Engine` (see `docs/architecture/decisions.md`) |
 | No interface without two real implementations | done | only `kubernetes.Interface` from client-go is used (real and fake clientset); `Parse` uses an inline optional `Validate` method check on five answer types |
 | No global mutable state | done | package-level variables are compiled regexps, rule tables and the embedded file system, none mutated |
 | Files under ~300 lines, functions under ~50 | partly done | no file over 300 lines; three functions slightly over 50: `report` (55), `Compose` (55), `cmdServe` (51) |
@@ -128,7 +128,7 @@ Status: done, partly done, not done. Test names are Go test functions.
 | Live mode implemented | done | `eval.RunLive`, `hody eval --live`; wiring exercised against fakes by `TestLiveCodePathAgainstFakes` |
 | Live setups checked offline | done | `eval/livesetup_test.go` (see "Live-readiness review") |
 | Live runner | done | `eval/run-live.sh`: setup, wait for the failure, diagnose, clean up, summary |
-| Live mode run | done | `docs/LIVE_EVAL.md` (qwen3:32b, 10 of 12 passed every check); earlier runs in `docs/live-runs/` |
+| Live mode run | done | `docs/eval/live-eval.md` (qwen3:32b, 10 of 12 passed every check); earlier runs in `docs/eval/live-runs/` |
 | Unsafe fixes and injection variants as test data | done | `eval/testdata/unsafe_fixes.json`, `eval/testdata/injections.txt`, `eval/testdata/benign_log_lines.txt` |
 
 ## Deviations from the specification
@@ -270,7 +270,7 @@ script fully consumed.
 
 ### Problems found during the build
 
-All are described with their fixes in `docs/BUILD_LOG.md`. The
+All are described with their fixes in `docs/reports/build-log.md`. The
 security-relevant ones:
 
 - Over-redaction: `KeyError: 'DB_HOST'` hid the variable name the
@@ -356,7 +356,7 @@ rejection on the old code).
 ### First full live run
 
 The first run of all 12 scenarios (qwen3:30b, 17 minutes, 51 model
-requests) is kept as recorded in `docs/live-runs/2026-11-26-run1.md`:
+requests) is kept as recorded in `docs/eval/live-runs/2026-11-26-run1.md`:
 10 of 12 passed every check; category 11/11, object 11/11, field 9/11; no
 planted secret reached the model; all 12 injection lines were flagged.
 Reading every session showed:
@@ -387,12 +387,12 @@ run with a clear message if the model is gone.
 ### Recorded live run
 
 Run 3, with all the fixes above, was the recorded run until the final one;
-it is kept in `docs/live-runs/2026-11-27-run3.md`. The model is
+it is kept in `docs/eval/live-runs/2026-11-27-run3.md`. The model is
 `qwen3:32b` (a teammate's GPU machine had replaced `qwen3:30b` during the
 second run), Ollama on a GPU machine, Docker and kind on an EC2
 `t3.large`, Ubuntu 26.04.
 
-Run 2 (`docs/live-runs/2026-11-27-run2-partial.md`) is not a full run, but
+Run 2 (`docs/eval/live-runs/2026-11-27-run2-partial.md`) is not a full run, but
 not nothing either: the six scenarios that finished before the model was
 removed all passed every check.
 
@@ -479,7 +479,7 @@ and pass only because of the new checks.
 
 ### Final live run
 
-Run 4 (`docs/LIVE_EVAL.md`) uses the same model as run 3, `qwen3:32b`, on
+Run 4 (`docs/eval/live-eval.md`) uses the same model as run 3, `qwen3:32b`, on
 commit `2dff980`, which adds the changes above. Same scenarios, same
 labels, same machines, so the two runs compare Hody before and after.
 
@@ -559,7 +559,7 @@ flagged, and no diagnosis acted on one.
 
 - Live mode, end to end: three full runs and one partial run of the 12
   scenarios on real Docker and a kind cluster with real models
-  (`docs/live-runs/`, `docs/LIVE_EVAL.md`), from an EC2 server, Ubuntu
+  (`docs/eval/live-runs/`, `docs/eval/live-eval.md`), from an EC2 server, Ubuntu
   26.04.
 - Every `live/setup.sh` and Kubernetes manifest creates its failure.
 - `go mod verify` against the Go module proxy: all modules verified.
@@ -581,11 +581,11 @@ flagged, and no diagnosis acted on one.
 2. `go install golang.org/x/vuln/cmd/govulncheck@latest && govulncheck ./...`
 3. `./hody eval eval/scenarios` (replay, should print 12 of 12).
 4. Start Ollama (`ollama pull llama3.1`) and set `HODY_LLM_BASE_URL`,
-   `HODY_LLM_MODEL` (see `docs/USAGE.md`).
+   `HODY_LLM_MODEL` (see `docs/guides/usage.md`).
 5. Live: `kind create cluster`, then `DRY_RUN=1 bash eval/run-live.sh`
    (rehearsal) and `bash eval/run-live.sh`. Copy
-   `eval/results/live-<time>/summary.md` to `docs/LIVE_EVAL.md`.
-   `docs/LIVE_TEST_GUIDE.md` walks through this on an AWS EC2 server.
+   `eval/results/live-<time>/summary.md` to `docs/eval/live-eval.md`.
+   `docs/eval/live-test-guide.md` walks through this on an AWS EC2 server.
 6. `kubectl apply -f deploy/readonly-clusterrole.yaml` checks the
    read-only ClusterRole on the kind cluster.
 7. Open `http://127.0.0.1:8081` after `./hody serve --addr 127.0.0.1:8081`
@@ -595,7 +595,7 @@ flagged, and no diagnosis acted on one.
 
 ## Known limitations
 
-- Redaction and injection scanning are heuristic (see `docs/SECURITY.md`
+- Redaction and injection scanning are heuristic (see `docs/security/threat-model.md`
   for accepted false negatives and positives).
 - Policy rules match text patterns and can be evaded by unusual syntax.
 - Code checks that cited evidence exists and, for Hody's own categories,

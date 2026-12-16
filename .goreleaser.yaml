@@ -52,10 +52,10 @@ release:
   footer: |
     **Install:** `brew install astro-dally/tap/hody` (macOS), download a binary above
     (check it against `checksums.txt`), or `docker pull ghcr.io/astro-dally/hody:{{ .Version }}`.
-    Then run `hody doctor`. Live evaluation results: docs/LIVE_EVAL.md.
+    Then run `hody doctor`. Live evaluation results: docs/eval/live-eval.md.
 
 # Homebrew: published to github.com/astro-dally/homebrew-tap when the
-# HOMEBREW_TAP_TOKEN secret is set (see docs/RELEASING.md); skipped otherwise.
+# HOMEBREW_TAP_TOKEN secret is set (see docs/guides/releasing.md); skipped otherwise.
 homebrew_casks:
   - name: hody
     binaries: [hody]

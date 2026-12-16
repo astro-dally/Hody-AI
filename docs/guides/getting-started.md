@@ -67,7 +67,7 @@ export HODY_LLM_API_KEY=sk-...
 
 The provider sees the evidence Hody sends, with secrets already replaced by
 `[SECRET_1]` and so on. Redaction is careful but heuristic; read
-[Security](SECURITY.md) before using a hosted model on sensitive systems.
+[Security](../security/threat-model.md) before using a hosted model on sensitive systems.
 
 To keep the settings, add the `export` lines to your shell profile
 (`~/.zshrc` or `~/.bashrc`).
@@ -262,6 +262,6 @@ private.
 
 ## Next steps
 
-- [Usage](USAGE.md): every command and option, with longer walkthroughs.
-- [How Hody works](ARCHITECTURE.md), and [what its safety promises cover](SECURITY.md).
-- [Contribute](../CONTRIBUTING.md): help Hody learn a new failure type.
+- [Usage](usage.md): every command and option, with longer walkthroughs.
+- [How Hody works](../architecture/overview.md), and [what its safety promises cover](../security/threat-model.md).
+- [Contribute](../../CONTRIBUTING.md): help Hody learn a new failure type.

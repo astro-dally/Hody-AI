@@ -9,7 +9,7 @@ or comment on the existing one. See [CONTRIBUTING.md](CONTRIBUTING.md).
 - Diagnoses failed Docker containers and Kubernetes pods with any
   OpenAI-compatible model, local or hosted.
 - Tested end to end on **12 failures** (5 Docker, 7 Kubernetes). The final
-  live run passed 11 of 12 ([results](docs/LIVE_EVAL.md)).
+  live run passed 11 of 12 ([results](docs/eval/live-eval.md)).
 - Command line, a local web page, and packages for Homebrew, every platform
   and a container image.
 
@@ -48,7 +48,7 @@ that tells the failure apart.
   scenario the model still names a cause, under a category of its own that
   Hody's evidence check can't judge. Ideas: treat hedged language
   ("likely", "may") as abstention, or flag a fix unrelated to the stated
-  cause. ([details](docs/BUILD_REPORT.md))
+  cause. ([details](docs/reports/build-report.md))
 - **`hody check`:** an instant safety check of any container's configuration
   using Hody's 11 rules, with no AI needed.
 - **Docker over TCP,** so Hody can sit behind a read-only socket proxy.

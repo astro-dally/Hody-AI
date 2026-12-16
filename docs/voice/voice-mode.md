@@ -46,7 +46,7 @@ hody voice --stt=sarvam --tts=sarvam --lang=en-IN --file query.wav --out answer.
 
 ### Option 2: Local Offline Sidecar (No API Key Required)
 
-Run `faster-whisper` (STT) and `piper` (TTS) locally via [`scripts/voice-sidecar.py`](../scripts/voice-sidecar.py):
+Run `faster-whisper` (STT) and `piper` (TTS) locally via [`scripts/voice-sidecar.py`](../../scripts/voice-sidecar.py):
 
 ```sh
 pip install faster-whisper piper-tts

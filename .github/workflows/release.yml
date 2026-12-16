@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.1.0 to publish a release. See docs/RELEASING.md.
+# Push a tag like v0.1.0 to publish a release. See docs/guides/releasing.md.
 on:
   push:
     tags: ["v*.*.*"]

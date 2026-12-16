@@ -296,7 +296,7 @@ cd ~/Hody-AI
 bash scripts/mac.sh fetch ~/.ssh/hody-key.pem <PUBLIC-IP>
 ```
 
-This downloads both files into `~/hody-results-<date-time>/` (not `~/Downloads`, which macOS keeps Terminal from reading) and makes `~/hody-results-<date-time>.zip` next to it. Share that zip with Claude, who records the run in `docs/LIVE_EVAL.md`, updates `README.md` and `docs/BUILD_REPORT.md`, and sends the change as a patch. The script leaves your repo untouched, so the patch applies cleanly.
+This downloads both files into `~/hody-results-<date-time>/` (not `~/Downloads`, which macOS keeps Terminal from reading) and makes `~/hody-results-<date-time>.zip` next to it. Share that zip with Claude, who records the run in `docs/eval/live-eval.md`, updates `README.md` and `docs/reports/build-report.md`, and sends the change as a patch. The script leaves your repo untouched, so the patch applies cleanly.
 
 The big `.tgz` file is for you to keep, not for git: the repo deliberately ignores `eval/results/`.
 

@@ -10,7 +10,7 @@
 /* Colour: one job per colour. Built in OKLCH on the indigo hue (286), checked
    against WCAG contrast in both schemes (text 4.5:1, edges of controls 3:1).
    60% fabric, 30% thread, 10% puff; semantic colours only where they mean
-   something, and always next to words. See docs/DESIGN.md. */
+   something, and always next to words. See docs/architecture/design.md. */
 :root {
   --fabric: #1c1938;   /* the page */
   --pocket: #28244b;   /* raised panels */

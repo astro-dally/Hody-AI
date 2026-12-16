@@ -55,7 +55,7 @@ the version; `hody <command> --help` lists a command's options; `hody`
 alone, at a terminal, says hello and lists the commands.
 
 The live evaluation used `qwen3:30b` and `qwen3:32b`. Smaller models are
-untested with Hody, and diagnose worse; see `docs/LIVE_EVAL.md`.
+untested with Hody, and diagnose worse; see `docs/eval/live-eval.md`.
 
 ## Walkthrough 1: a Docker container
 
@@ -223,11 +223,11 @@ bind-mount paths and file permissions, which breaks two scenarios):
 5. Read `eval/results/live-<time>/summary.md`. The folder also has
    `results.json`, `env.txt` and, per scenario, `setup.log`, `eval.txt`
    and `hody/` (sessions, every request sent to the model, audit log).
-   Copy `summary.md` to `docs/LIVE_EVAL.md` to keep it in the repository.
+   Copy `summary.md` to `docs/eval/live-eval.md` to keep it in the repository.
 
 `KEEP=1 bash eval/run-live.sh <scenario>` leaves the failure running so
 you can look at it yourself; clean up with its `live/cleanup.sh`.
-`docs/LIVE_TEST_GUIDE.md` walks through a complete run on an AWS EC2
+`docs/eval/live-test-guide.md` walks through a complete run on an AWS EC2
 server.
 
 The table's accuracy column shows whether the model's category, object and

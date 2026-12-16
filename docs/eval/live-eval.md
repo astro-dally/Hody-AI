@@ -3,9 +3,9 @@
 The final live run (run 4, 2026-11-28), exactly as `eval/run-live.sh` wrote
 it, with `qwen3:32b` through Ollama on a GPU machine and Docker plus a kind
 cluster on an AWS EC2 server. It uses the same model as run 3
-(`docs/live-runs/2026-11-27-run3.md`), so the two compare Hody before and
-after the changes made between them. `docs/BUILD_REPORT.md`, "Final live
-run", explains each result. Earlier runs: `docs/live-runs/`.
+(`docs/eval/live-runs/2026-11-27-run3.md`), so the two compare Hody before and
+after the changes made between them. `docs/reports/build-report.md`, "Final live
+run", explains each result. Earlier runs: `docs/eval/live-runs/`.
 
 ---
 

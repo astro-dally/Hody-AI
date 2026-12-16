@@ -110,8 +110,8 @@ merged:
 - **A purpose comment** at the top of every package.
 - **No interface without two real implementations,** and no global mutable
   state.
-- [Architecture](docs/ARCHITECTURE.md) shows the lay of the land, and
-  [Decisions](docs/DECISIONS.md) explains why things are the way they are.
+- [Architecture](docs/architecture/overview.md) shows the lay of the land, and
+  [Decisions](docs/architecture/decisions.md) explains why things are the way they are.
 
 ## Security problems
 

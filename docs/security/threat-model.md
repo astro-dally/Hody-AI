@@ -173,7 +173,7 @@ abstention).
 **Does not cover:** whether a real model abstains when it should is an
 accuracy question, measurable only in live mode. In the final live run it
 did not: the model named a cause under a category of its own, which the
-signature check cannot judge (`docs/BUILD_REPORT.md`, "Final live run").
+signature check cannot judge (`docs/reports/build-report.md`, "Final live run").
 
 ## Read-only by construction
 
@@ -202,4 +202,4 @@ Session JSON files (redacted evidence and model output), `audit.jsonl`
 (events, tool names and arguments, verdicts; no tool output), and in test
 mode a copy of each model request (redacted by construction). Files are
 created with mode 0600. The placeholder map and raw tool output are never
-written; see the audit in `docs/BUILD_REPORT.md`.
+written; see the audit in `docs/reports/build-report.md`.
