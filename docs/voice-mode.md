@@ -122,18 +122,33 @@ Run command:
 hody eval eval/scenarios --voice --voice-providers=replay,sarvam,local --work eval/results/voice-run1
 ```
 
-Recorded results from `eval/results/voice-run1` (12 scenarios × 3 languages = 36 runs per provider; `2026-12-16T03:33:00Z`):
+Recorded results (12 scenarios × 3 languages = 36 runs per provider):
+
+#### 1. Live Run (`sarvam` STT/TTS + `llama3.2:3b` + real Docker & `kind-demo`, `2026-12-16T07:05Z–07:21Z`)
+
+| Provider | Language | Pass Rate | TER Before | TER After | TTFA p50 | TTFA p95 |
+|---|---|---|---|---|---|---|
+| `sarvam` | `en-IN` | 6/12 | 87.0% (20/23) | 21.7% (5/23) | 16,626 ms | 34,065 ms |
+| `sarvam` | `hi-IN` | 6/12 | 95.7% (22/23) | 43.5% (10/23) | 15,189 ms | 26,579 ms |
+| `sarvam` | `ta-IN` | 4/12 | 95.7% (22/23) | 47.8% (11/23) | 15,472 ms | 38,206 ms |
+| `sarvam` | **Overall** | **16/36** | **92.8% (64/69)** | **37.7% (26/69)** | **16,626 ms** | **34,065 ms** |
+
+Notes on the live run:
+- Run against real Docker containers, a real `kind-demo` Kubernetes cluster, Sarvam `saaras:v4` / `bulbul:v4-flash`, and `llama3.2:3b` (2.0 GB) via Ollama over Tailscale (`scripts/llm-proxy.py`).
+- All 20 scenario failures were `llama3.2:3b` schema/JSON omissions (`missing required fields`) or premature `insufficient_evidence` abstentions (zero voice pipeline crashes; 0 secret leaks).
+- This live run used `mode="transcribe"` before commit `1558695` switched Sarvam `saaras:v4` to `mode="codemix"`, which preserves English technical terms in Latin script inside `hi-IN` and `ta-IN` speech.
+
+#### 2. Replay Run (`replay`, `2026-12-16T03:33:00Z`)
 
 | Provider | en-IN Pass | hi-IN Pass | ta-IN Pass | Overall | TER Before | TER After | TTFA p50 | TTFA p95 | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| `replay` | 12/12 | 12/12 | 12/12 | 36/36 | 87.0% | 30.4% | 11 ms | 13 ms | PASS |
-| `sarvam` | 0/12 | 0/12 | 0/12 | 0/36 | n/a | n/a | n/a | n/a | FAIL: `SARVAM_API_KEY is not set` |
+| `replay` | 12/12 | 12/12 | 12/12 | 36/36 | 87.0% | 30.4% | 11 ms | 14 ms | PASS |
 | `local` | 0/12 | 0/12 | 0/12 | 0/36 | n/a | n/a | n/a | n/a | FAIL: local sidecar unreachable at `http://127.0.0.1:8177` |
 
-Notes on the measured numbers:
+Notes on the replay numbers:
 - **`replay` mode** runs the real Go voice pipeline (`VAD -> STT -> TermCorrector -> Gateway.ProcessQuery -> Pipeline Engine -> SpokenSummary -> Gateway.RedactText -> TTS`) with simulated STT manglings (`ohm killed`, `image pool back off`, `crash lube back off`, `cube cuddle`, `payments api 7 f 9 c`) and recorded scenario replays.
 - **Term Error Rate (TER)** dropped from **87.0%** before correction to **30.4%** after correction across all 36 queries (`0%` TER on all 5 Docker scenarios; remaining 30.4% in Kubernetes scenarios occurs when the spoken query names the deployment prefix e.g. `catalog` rather than the generated ReplicaSet suffix `catalog-6b8f9c7d4-q7x2m`, which `ResolveTarget` still resolves to the full pod).
-- **`sarvam` and `local` providers** failed as recorded above because neither `SARVAM_API_KEY` nor a running `faster-whisper` + `piper` sidecar was present in this environment. You can add real audio recordings under `eval/audio/<lang>/<scenario>.wav` and re-run with `SARVAM_API_KEY` or the local sidecar running to measure live provider accuracy and latency.
+- **`local` provider** failed as recorded above because no running `faster-whisper` + `piper` sidecar was present in the test environment.
 
 ### Voice Security Suite
 
