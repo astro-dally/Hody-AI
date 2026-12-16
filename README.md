@@ -16,6 +16,7 @@
 <p align="center">
   <a href="docs/guides/getting-started.md">Getting started</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="#voice-mode">Voice mode</a> ·
   <a href="#what-hody-can-diagnose">What it diagnoses</a> ·
   <a href="docs/README.md">Docs</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -24,9 +25,11 @@
 ---
 
 Hody is a command-line tool and local web page that tells you **why a Docker
-container or Kubernetes pod failed**. It gathers the clues, hides passwords
-and keys before an AI model sees anything, checks the AI's answer against the
-evidence, and safety-reviews any fix it suggests.
+container or Kubernetes pod failed** — via terminal, web UI, or **voice**
+(English, Hindi, Tamil, and code-mixed speech). It gathers the clues, hides
+passwords and keys before an AI model or speech synthesizer sees anything,
+checks the AI's answer against the evidence, and safety-reviews any fix it
+suggests.
 
 **Hody only reads.** It never changes your containers, cluster or files, and
 it never applies a fix. You decide.
@@ -100,19 +103,31 @@ and each is a good way to contribute.
 
 ## Voice mode
 
-Ask Hody why a container or pod failed by speaking and hear back a short,
-redacted spoken diagnosis (up to 3 sentences; full diff in the terminal).
-Supports **Sarvam AI** (`SARVAM_API_KEY`, English/Hindi/Tamil/code-mixed) or a
-zero-key local **faster-whisper + Piper** sidecar, plus a mic button in `hody serve`
-(`/voice`).
+Ask Hody why a container or pod failed by speaking (mic push-to-talk, `--file query.wav`,
+or the `/voice` mic button in `hody serve`) and hear back a short, redacted
+spoken diagnosis (<= 3 sentences; full diff in the terminal).
+
+- **Swappable STT/TTS**: **Sarvam AI** (`saaras:v4` + `bulbul:v4-flash`, supporting
+  English, Hindi, Tamil, and code-mixed speech via `SARVAM_API_KEY`) or a
+  zero-key local **faster-whisper + Piper** sidecar.
+- **Cluster-aware transcript correction**: Read-only K8s/Docker vocabulary +
+  fuzzy/phonetic matching fixes mangled terms (`CrashLoopBackOff`, `kubectl`,
+  `report-worker`), reducing technical Term Error Rate from **92.8% → 37.7%**
+  live (**87.0% → 21.7%** `en-IN`; **87.0% → 30.4%** replay). Live cluster
+  hints (`--send-hints`) are opt-in and off by default.
+- **Voice security & streaming**: Transcribed queries pass through the security
+  gateway (**5/5** spoken prompt injections caught), spoken summaries pass
+  secret redaction before TTS (**0** leaks across 50+ TTS calls), and Sentence 1
+  TTS streams while fix review runs.
 
 ```sh
-# Offline local sidecar or Sarvam AI (SARVAM_API_KEY)
-hody voice --file query.wav --out answer.wav
+# Sarvam AI (SARVAM_API_KEY) or offline local sidecar (--stt=whisper --tts=piper)
+hody voice --file query.wav --out answer.wav --play
+hody voice                                          # push-to-talk mic
 ```
 
 See [Voice mode](docs/voice/voice-mode.md) for provider setup, architecture,
-cluster-aware transcript correction, and evaluation results.
+and evaluation results.
 
 ## Install
 
