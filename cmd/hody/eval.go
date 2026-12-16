@@ -27,6 +27,7 @@ func cmdEval(args []string, stdout io.Writer) error {
 	audioDir := fs.String("audio-dir", "eval/audio", "directory for recorded voice clips (<audio-dir>/<lang>/<scenario>.wav)")
 	voiceProviders := fs.String("voice-providers", "replay", "comma-separated voice providers to evaluate (replay, sarvam, local)")
 	localURL := fs.String("local-url", "", "local voice sidecar URL (for local provider)")
+	sendHints := fs.Bool("send-hints", false, "send cluster resource names as STT hints/keyterms (default off)")
 	work := fs.String("work", "", "directory for sessions and saved model requests (default: a new temp dir)")
 	var o diagnoseOpts
 	fs.StringVar(&o.socket, "socket", defaultSocket(), "Docker socket path (live mode)")
@@ -61,6 +62,7 @@ func cmdEval(args []string, stdout io.Writer) error {
 			WorkDir:     *work,
 			Providers:   provs,
 			Live:        *live,
+			SendHints:   *sendHints,
 			LLMConfig:   llmConfig(""),
 			Factory:     factory,
 			FindPod:     findPod(o.kubeconfig),

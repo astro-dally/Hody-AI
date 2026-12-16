@@ -40,6 +40,7 @@ type voiceOpts struct {
 	play       bool
 	noPlay     bool
 	skipVAD    bool
+	sendHints  bool
 }
 
 func cmdVoice(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
@@ -63,6 +64,7 @@ func cmdVoice(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	fs.BoolVar(&o.play, "play", false, "play the spoken response aloud")
 	fs.BoolVar(&o.noPlay, "no-play", false, "disable audio playback")
 	fs.BoolVar(&o.skipVAD, "no-vad", false, "skip voice activity detection silence trimming")
+	fs.BoolVar(&o.sendHints, "send-hints", false, "send cluster resource names as STT hints/keyterms to the speech provider (default off)")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -177,6 +179,7 @@ func runVoice(
 		FallbackTarget:  fallback,
 		SkipVAD:         o.skipVAD,
 		Play:            play,
+		SendHints:       o.sendHints,
 		KnownPods:       vocab.Pods,
 		KnownContainers: vocab.Containers,
 	})

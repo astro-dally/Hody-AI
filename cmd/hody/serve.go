@@ -33,6 +33,7 @@ func cmdServe(args []string, stderr io.Writer) error {
 	fs.StringVar(&v.stt, "stt", "", "voice STT provider: sarvam or whisper")
 	fs.StringVar(&v.tts, "tts", "", "voice TTS provider: sarvam or piper")
 	fs.StringVar(&v.localURL, "local-url", "", "local voice sidecar URL")
+	fs.BoolVar(&v.sendHints, "send-hints", false, "send cluster resource names as STT hints/keyterms (default off)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -96,6 +97,7 @@ func cmdServe(args []string, stderr io.Writer) error {
 			AudioWAV:        audioWAV,
 			Language:        lang,
 			FallbackTarget:  fallback,
+			SendHints:       v.sendHints,
 			KnownPods:       vocab.Pods,
 			KnownContainers: vocab.Containers,
 		})

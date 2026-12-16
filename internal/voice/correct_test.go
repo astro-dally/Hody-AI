@@ -122,9 +122,29 @@ func TestPipelinePassesHintsAndLogsCorrection(t *testing.T) {
 		},
 	}
 
+	// Default (SendHints: false) must NOT send cluster hints to STT, while still
+	// correcting locally.
+	resNoHints, err := p.Run(context.Background(), Request{
+		AudioWAV:  wav,
+		Language:  "en-IN",
+		KnownPods: vocab.Pods,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stt.hints) != 0 {
+		t.Fatalf("expected no hints sent when SendHints is false, got %v", stt.hints)
+	}
+	if len(resNoHints.Corrections) < 2 {
+		t.Fatalf("expected local correction without sending hints, got %+v", resNoHints.Corrections)
+	}
+
+	// Opt-in (SendHints: true) sends cluster vocab hints to STT.
+	logBuf.Reset()
 	res, err := p.Run(context.Background(), Request{
 		AudioWAV:  wav,
 		Language:  "en-IN",
+		SendHints: true,
 		KnownPods: vocab.Pods,
 	})
 	if err != nil {

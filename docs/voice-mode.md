@@ -110,8 +110,8 @@ hody serve --addr 127.0.0.1:8080
 
 At query time, Hody queries read-only cluster and Docker names (`pods`, `deployments`, `services`, `namespaces`, `containers` — never `Secrets`, never write verbs) and merges them with a static glossary (`CrashLoopBackOff`, `ImagePullBackOff`, `OOMKilled`, `CreateContainerConfigError`, `kubectl`, etc.):
 
-1. **STT Prompt Hinting**: passes up to 50 live terms to `saaras:v4` (`keyterms`) or `faster-whisper` (`initial_prompt`).
-2. **Fuzzy + Phonetic Correction**: slides 1–6 word windows over ASCII spans, normalizing spoken digits (`seven` -> `7`) and matching with normalized Levenshtein + phonetic distance (`0.55 * editSim + 0.45 * phonSim`). Ordinary words and non-ASCII scripts (Devanagari, Tamil) are protected against over-correction.
+1. **STT Prompt Hinting (Opt-In)**: when `--send-hints` is passed (off by default, so live cluster names never leave your machine unless you opt in), passes up to 50 live terms to `saaras:v4` (`keyterms`) or `faster-whisper` (`initial_prompt`).
+2. **Local Fuzzy + Phonetic Correction**: slides 1–6 word windows over ASCII spans, normalizing spoken digits (`seven` -> `7`) and matching with normalized Levenshtein + phonetic distance (`0.55 * editSim + 0.45 * phonSim`). Ordinary words and non-ASCII scripts (Devanagari, Tamil) are protected against over-correction.
 3. **Debug Logging**: logs `original=...` vs `corrected=...` whenever a correction is applied.
 
 ## Evaluation Results

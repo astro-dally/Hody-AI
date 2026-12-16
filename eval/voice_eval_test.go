@@ -48,6 +48,9 @@ func TestVoiceEvalHarness(t *testing.T) {
 		if ls.Passed != 12 || ls.Total != 12 {
 			t.Errorf("replay %s: %d/%d", lang, ls.Passed, ls.Total)
 		}
+		if ls.TermTotal == 0 || ls.TERAfter >= ls.TERBefore {
+			t.Errorf("replay %s: expected TER reduction, got before=%.3f after=%.3f (total=%d)", lang, ls.TERBefore, ls.TERAfter, ls.TermTotal)
+		}
 	}
 	if replaySum.TERAfter >= replaySum.TERBefore {
 		t.Fatalf("expected TER to drop after correction: before=%.3f after=%.3f", replaySum.TERBefore, replaySum.TERAfter)

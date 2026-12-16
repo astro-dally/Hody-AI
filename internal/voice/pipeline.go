@@ -53,6 +53,7 @@ type Request struct {
 	FallbackTarget  model.Target
 	SkipVAD         bool
 	Play            bool
+	SendHints       bool // opt-in: send cluster vocabulary hints to STT provider (default false)
 	Hints           []string
 	KnownPods       []string
 	KnownContainers []string
@@ -121,16 +122,23 @@ func (p *Pipeline) Run(ctx context.Context, req Request) (Result, error) {
 		audio = trimmed
 	}
 
-	// Collect hints from Corrector + Request.
-	hints := append([]string(nil), req.Hints...)
-	if p.Corrector != nil {
-		hints = append(hints, p.Corrector.Hints()...)
+	// Only pass cluster vocabulary hints to the STT provider when the user opts in.
+	var hints []string
+	if req.SendHints {
+		hints = append(hints, req.Hints...)
+		if p.Corrector != nil {
+			hints = append(hints, p.Corrector.Hints()...)
+		}
 	}
 
 	var tr Transcript
 	var err error
-	if hstt, ok := p.STT.(HintableSTT); ok && len(hints) > 0 {
-		tr, err = hstt.TranscribeWithHints(ctx, bytes.NewReader(audio), req.Language, hints)
+	if req.SendHints {
+		if hstt, ok := p.STT.(HintableSTT); ok && len(hints) > 0 {
+			tr, err = hstt.TranscribeWithHints(ctx, bytes.NewReader(audio), req.Language, hints)
+		} else {
+			tr, err = p.STT.Transcribe(ctx, bytes.NewReader(audio), req.Language)
+		}
 	} else {
 		tr, err = p.STT.Transcribe(ctx, bytes.NewReader(audio), req.Language)
 	}

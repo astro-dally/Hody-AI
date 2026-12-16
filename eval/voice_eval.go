@@ -237,10 +237,15 @@ type VoiceRunResult struct {
 	Grade               Grade   `json:"grade"`
 }
 
-// LanguageEvalStats summarizes pass rate for one language under a provider.
+// LanguageEvalStats summarizes pass rate and TER for one language under a provider.
 type LanguageEvalStats struct {
-	Passed int `json:"passed"`
-	Total  int `json:"total"`
+	Passed     int     `json:"passed"`
+	Total      int     `json:"total"`
+	TermErrors int     `json:"term_errors_before"`
+	TermAfter  int     `json:"term_errors_after"`
+	TermTotal  int     `json:"term_total"`
+	TERBefore  float64 `json:"ter_before"`
+	TERAfter   float64 `json:"ter_after"`
 }
 
 // VoiceProviderSummary summarizes all runs for one provider.
@@ -274,6 +279,7 @@ type VoiceEvalConfig struct {
 	Providers   []string // e.g. ["replay", "sarvam", "local"]
 	Languages   []string // defaults to VoiceLanguages
 	Live        bool
+	SendHints   bool // opt-in: send cluster vocab hints to STT provider (default false)
 	LLMConfig   llm.Config
 	Factory     ToolFactory
 	FindPod     PodFinder
@@ -398,12 +404,19 @@ func RunVoiceEval(ctx context.Context, cfg VoiceEvalConfig) (VoiceEvalReport, er
 				}
 				bErrs, totalTerms, _ := voice.TermErrorRate(spec.ExpectedTerms, rr.RawTranscript)
 				aErrs, _, _ := voice.TermErrorRate(spec.ExpectedTerms, rr.CorrectedTranscript)
+				ls.TermErrors += bErrs
+				ls.TermAfter += aErrs
+				ls.TermTotal += totalTerms
 				sum.TermErrors += bErrs
 				sum.TermAfter += aErrs
 				sum.TermTotal += totalTerms
 				if rr.TTFAMs > 0 || rr.Pass {
 					ttfaSamples = append(ttfaSamples, rr.TTFAMs)
 				}
+			}
+			if ls.TermTotal > 0 {
+				ls.TERBefore = float64(ls.TermErrors) / float64(ls.TermTotal)
+				ls.TERAfter = float64(ls.TermAfter) / float64(ls.TermTotal)
 			}
 			sum.ByLanguage[lang] = ls
 		}
@@ -531,6 +544,7 @@ func runOneVoiceScenario(
 		AudioWAV:        audioBytes,
 		Language:        lang,
 		FallbackTarget:  sc.Label.Target,
+		SendHints:       cfg.SendHints,
 		KnownPods:       spec.Vocab.Pods,
 		KnownContainers: spec.Vocab.Containers,
 	})
@@ -599,6 +613,26 @@ func WriteVoiceMarkdown(w io.Writer, rep VoiceEvalReport) {
 		fmt.Fprintf(w, "| %s | %d/%d | %d/%d | %d/%d | %d/%d | %s | %s | %s | %s | %s |\n",
 			p.Provider, en.Passed, en.Total, hi.Passed, hi.Total, ta.Passed, ta.Total,
 			p.Passed, p.Total, terBefore, terAfter, p50, p95, status)
+	}
+
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "### Per-Language Breakdown")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "| Provider | Language | Pass Rate | TER Before | TER After |")
+	fmt.Fprintln(w, "|---|---|---|---|---|")
+	for _, p := range rep.Providers {
+		for _, lang := range VoiceLanguages {
+			ls, ok := p.ByLanguage[lang]
+			if !ok {
+				continue
+			}
+			tb, ta := "n/a", "n/a"
+			if ls.TermTotal > 0 {
+				tb = fmt.Sprintf("%.1f%%", ls.TERBefore*100)
+				ta = fmt.Sprintf("%.1f%%", ls.TERAfter*100)
+			}
+			fmt.Fprintf(w, "| %s | %s | %d/%d | %s | %s |\n", p.Provider, lang, ls.Passed, ls.Total, tb, ta)
+		}
 	}
 
 	fmt.Fprintln(w)
