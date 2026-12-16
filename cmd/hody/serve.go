@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -70,10 +71,13 @@ func cmdServe(args []string, stderr io.Writer) error {
 		if err != nil {
 			return web.VoiceResponse{}, err
 		}
+		vocab := collectVoiceVocabulary(ctx, o.socket, o.kubeconfig, fallback.Namespace)
 		vp := &voice.Pipeline{
-			STT: stt,
-			TTS: tts,
-			VAD: voice.DefaultVADConfig,
+			STT:       stt,
+			TTS:       tts,
+			VAD:       voice.DefaultVADConfig,
+			Corrector: voice.NewTermCorrector(vocab, 0),
+			Logger:    log.New(stderr, "", 0),
 			Diagnose: func(ctx context.Context, gw *gateway.Gateway, target model.Target, queryEv model.Evidence) (*model.Session, error) {
 				s := pipeline.NewSession(target)
 				s.Query = &queryEv
@@ -88,9 +92,11 @@ func cmdServe(args []string, stderr io.Writer) error {
 			},
 		}
 		res, err := vp.Run(ctx, voice.Request{
-			AudioWAV:       audioWAV,
-			Language:       lang,
-			FallbackTarget: fallback,
+			AudioWAV:        audioWAV,
+			Language:        lang,
+			FallbackTarget:  fallback,
+			KnownPods:       vocab.Pods,
+			KnownContainers: vocab.Containers,
 		})
 		if err != nil && res.Session == nil {
 			return web.VoiceResponse{}, err

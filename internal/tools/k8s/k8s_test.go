@@ -193,3 +193,22 @@ func TestManifestDoesNotFoldLongLines(t *testing.T) {
 	}
 	t.Fatalf("injection in a long annotation not flagged: %+v", ev.Flags)
 }
+
+func TestListVocabularyIsReadOnly(t *testing.T) {
+	cs := fake.NewClientset(fixture()...)
+	v, err := NewForClientset(cs).ListVocabulary(context.Background(), "shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Pods) != 1 || v.Pods[0] != "api-new-x2k9p" || len(v.Deployments) != 1 || v.Deployments[0] != "api" || len(v.Services) != 1 || v.Services[0] != "api" {
+		t.Fatalf("unexpected vocab: %+v", v)
+	}
+	for _, a := range cs.Actions() {
+		if a.GetVerb() != "list" && a.GetVerb() != "get" {
+			t.Errorf("non-read verb %s on %s", a.GetVerb(), a.GetResource().Resource)
+		}
+		if a.GetResource().Resource == "secrets" {
+			t.Error("ListVocabulary read Secrets")
+		}
+	}
+}

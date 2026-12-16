@@ -36,3 +36,20 @@ func TestDockerToolsThroughGateway(t *testing.T) {
 		}
 	}
 }
+
+func TestListContainerNamesReadOnly(t *testing.T) {
+	f := dockertest.NewFakeAPI()
+	defer f.Close()
+	names, err := NewForTest(f.URL).ListContainerNames(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) == 0 || names[0] != "web" {
+		t.Fatalf("unexpected container names: %v", names)
+	}
+	for _, m := range f.Methods {
+		if m != "GET" {
+			t.Fatalf("non-GET method %s", m)
+		}
+	}
+}

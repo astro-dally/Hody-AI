@@ -11,11 +11,15 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
+	"time"
 
 	"hody/internal/gateway"
 	"hody/internal/model"
 	"hody/internal/pipeline"
 	"hody/internal/store"
+	"hody/internal/tools/docker"
+	"hody/internal/tools/k8s"
 	"hody/internal/voice"
 )
 
@@ -144,12 +148,16 @@ func runVoice(
 		kubeconfig: o.kubeconfig,
 	}
 
+	vocab := collectVoiceVocabulary(ctx, o.socket, o.kubeconfig, o.namespace)
+	corrector := voice.NewTermCorrector(vocab, 0)
+
 	vp := &voice.Pipeline{
-		STT:    stt,
-		TTS:    tts,
-		VAD:    voice.DefaultVADConfig,
-		Player: player,
-		Logger: log.New(stderr, "", 0),
+		STT:       stt,
+		TTS:       tts,
+		VAD:       voice.DefaultVADConfig,
+		Corrector: corrector,
+		Player:    player,
+		Logger:    log.New(stderr, "", 0),
 		Diagnose: func(ctx context.Context, gw *gateway.Gateway, target model.Target, queryEv model.Evidence) (*model.Session, error) {
 			s := pipeline.NewSession(target)
 			s.Query = &queryEv
@@ -163,11 +171,13 @@ func runVoice(
 	}
 
 	res, err := vp.Run(ctx, voice.Request{
-		AudioWAV:       audioBytes,
-		Language:       o.lang,
-		FallbackTarget: fallback,
-		SkipVAD:        o.skipVAD,
-		Play:           play,
+		AudioWAV:        audioBytes,
+		Language:        o.lang,
+		FallbackTarget:  fallback,
+		SkipVAD:         o.skipVAD,
+		Play:            play,
+		KnownPods:       vocab.Pods,
+		KnownContainers: vocab.Containers,
 	})
 	if res.Transcript.Text != "" {
 		fmt.Fprintf(stdout, "Transcript: %s\n", res.Transcript.Text)
@@ -207,4 +217,46 @@ func capturePushToTalk(ctx context.Context, rec voice.Recorder, stdin io.Reader,
 		close(stop)
 	}()
 	return rec.Record(ctx, stop)
+}
+
+// collectVoiceVocabulary gathers read-only Kubernetes and Docker resource names
+// concurrently under a short timeout, falling back to static terms if either
+// platform is unreachable.
+func collectVoiceVocabulary(ctx context.Context, socket, kubeconfig, namespace string) voice.Vocabulary {
+	vocab := voice.DefaultVocabulary()
+	vctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+
+	var wg sync.WaitGroup
+	var kVocab k8s.ClusterVocab
+	var cNames []string
+
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		c, err := k8s.New(kubeconfig)
+		if err != nil {
+			return
+		}
+		if kv, err := c.ListVocabulary(vctx, namespace); err == nil {
+			kVocab = kv
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		if socket == "" {
+			return
+		}
+		if names, err := docker.New(socket).ListContainerNames(vctx); err == nil {
+			cNames = names
+		}
+	}()
+	wg.Wait()
+
+	vocab.Pods = kVocab.Pods
+	vocab.Deployments = kVocab.Deployments
+	vocab.Services = kVocab.Services
+	vocab.Namespaces = kVocab.Namespaces
+	vocab.Containers = append(kVocab.Containers, cNames...)
+	return vocab
 }
