@@ -34,13 +34,14 @@ type Message struct {
 
 // Config configures a Client. Canaries switch on test mode.
 type Config struct {
-	BaseURL   string
-	APIKey    string
-	Model     string
-	Canaries  []string
-	RecordDir string        // required in test mode
-	Timeout   time.Duration // per request; DefaultTimeout if zero
-	HTTP      *http.Client
+	BaseURL      string
+	APIKey       string
+	Model        string
+	Canaries     []string
+	RecordDir    string        // required in test mode
+	Timeout      time.Duration // per request; DefaultTimeout if zero
+	HTTP         *http.Client
+	OnFirstToken func(time.Time) // optional; called when the first response byte arrives
 }
 
 // DefaultTimeout is how long one model request may take unless
@@ -115,12 +116,32 @@ func (c *Client) Complete(ctx context.Context, purpose string, msgs []Message) (
 		return "", fmt.Errorf("model request failed: %w", err)
 	}
 	defer resp.Body.Close()
+	if c.cfg.OnFirstToken != nil {
+		var first [1]byte
+		n, rerr := resp.Body.Read(first[:])
+		if n > 0 {
+			c.cfg.OnFirstToken(time.Now())
+		}
+		rest, err := io.ReadAll(io.LimitReader(resp.Body, (4<<20)-int64(n)))
+		if err != nil {
+			return "", err
+		}
+		if rerr != nil && !errors.Is(rerr, io.EOF) {
+			return "", rerr
+		}
+		data := append(first[:n], rest...)
+		return c.decodeChatResponse(resp.StatusCode, data)
+	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
 		return "", err
 	}
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("model returned HTTP %d: %.200s", resp.StatusCode, data)
+	return c.decodeChatResponse(resp.StatusCode, data)
+}
+
+func (c *Client) decodeChatResponse(statusCode int, data []byte) (string, error) {
+	if statusCode != http.StatusOK {
+		return "", fmt.Errorf("model returned HTTP %d: %.200s", statusCode, data)
 	}
 	var cr chatResponse
 	if err := json.Unmarshal(data, &cr); err != nil || len(cr.Choices) == 0 {

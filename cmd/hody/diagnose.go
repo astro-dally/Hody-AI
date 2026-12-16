@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"hody/internal/gateway"
 	"hody/internal/llm"
@@ -107,8 +108,12 @@ func liveDeps(t model.Target, o diagnoseOpts, st *store.Store, recordDir string)
 }
 
 // liveDepsWithGateway builds a registry and model client sharing an existing gateway.
-func liveDepsWithGateway(gw *gateway.Gateway, t model.Target, o diagnoseOpts, st *store.Store, recordDir string) (pipeline.Deps, error) {
-	client, err := llm.New(llmConfig(recordDir))
+func liveDepsWithGateway(gw *gateway.Gateway, t model.Target, o diagnoseOpts, st *store.Store, recordDir string, onFirstToken ...func(time.Time)) (pipeline.Deps, error) {
+	cfg := llmConfig(recordDir)
+	if len(onFirstToken) > 0 && onFirstToken[0] != nil {
+		cfg.OnFirstToken = onFirstToken[0]
+	}
+	client, err := llm.New(cfg)
 	if err != nil {
 		return pipeline.Deps{}, err
 	}

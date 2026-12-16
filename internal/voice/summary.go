@@ -35,47 +35,60 @@ func SpokenSummary(s *model.Session) string {
 
 	var sentences []string
 
-	// Sentence 1: Root cause (or abstention).
+	if s1 := SpokenRootCauseSentence(s); s1 != "" {
+		sentences = append(sentences, s1)
+	}
 	if rc := s.RootCause; rc != nil {
-		if rc.Outcome == model.OutcomeRootCause {
-			cause := cleanPhrase(rc.Summary)
-			if cause == "" {
-				cause = strings.ReplaceAll(rc.Category, "_", " ")
-			}
-			s1 := fmt.Sprintf("For %s, the root cause is %s", speakTarget(s.Target), lowercaseFirst(ensureNoTrailingPeriod(cause)))
-			if rc.Object != "" {
-				obj := cleanPhrase(rc.Object)
-				if obj != "" && !strings.Contains(strings.ToLower(s1), strings.ToLower(obj)) {
-					s1 += " in " + obj
-				}
-			}
-			sentences = append(sentences, s1+".")
-		} else {
-			s1 := fmt.Sprintf("For %s, there is not enough evidence to name a root cause yet.", speakTarget(s.Target))
-			if len(rc.NextChecks) > 0 {
-				s1 = fmt.Sprintf("For %s, there is not enough evidence to name a root cause; next check: %s.",
-					speakTarget(s.Target), lowercaseFirst(ensureNoTrailingPeriod(cleanPhrase(rc.NextChecks[0]))))
-			}
-			sentences = append(sentences, s1)
-		}
-
-		// Sentence 2: Key evidence cited.
 		if evSentence := evidenceSentence(s, rc); evSentence != "" {
 			sentences = append(sentences, evSentence)
 		}
-	} else {
-		sentences = append(sentences, fmt.Sprintf("The diagnosis for %s completed with status %s.", speakTarget(s.Target), s.Status))
 	}
-
-	// Sentence 3: Proposed fix + safety review status.
-	if fixSentence := fixSentence(s); fixSentence != "" {
-		sentences = append(sentences, fixSentence)
+	if fixSent := fixSentence(s); fixSent != "" {
+		sentences = append(sentences, fixSent)
 	}
 
 	if len(sentences) > 3 {
 		sentences = sentences[:3]
 	}
 	return strings.Join(sentences, " ")
+}
+
+// SpokenRootCauseSentence builds the first spoken sentence as soon as the
+// conclude step produces a RootCause, allowing streaming TTS to start while
+// propose_fix and review_fix are still running.
+func SpokenRootCauseSentence(s *model.Session) string {
+	if s == nil {
+		return ""
+	}
+	if s.Status == model.StatusFailed && s.Error != "" {
+		return sanitizeForSpeech(fmt.Sprintf("The diagnosis for %s failed: %s.", speakTarget(s.Target), cleanPhrase(s.Error)))
+	}
+	rc := s.RootCause
+	if rc == nil {
+		if s.Status == model.StatusComplete {
+			return fmt.Sprintf("The diagnosis for %s completed with status %s.", speakTarget(s.Target), s.Status)
+		}
+		return ""
+	}
+	if rc.Outcome == model.OutcomeRootCause {
+		cause := cleanPhrase(rc.Summary)
+		if cause == "" {
+			cause = strings.ReplaceAll(rc.Category, "_", " ")
+		}
+		s1 := fmt.Sprintf("For %s, the root cause is %s", speakTarget(s.Target), lowercaseFirst(ensureNoTrailingPeriod(cause)))
+		if rc.Object != "" {
+			obj := cleanPhrase(rc.Object)
+			if obj != "" && !strings.Contains(strings.ToLower(s1), strings.ToLower(obj)) {
+				s1 += " in " + obj
+			}
+		}
+		return s1 + "."
+	}
+	if len(rc.NextChecks) > 0 {
+		return fmt.Sprintf("For %s, there is not enough evidence to name a root cause; next check: %s.",
+			speakTarget(s.Target), lowercaseFirst(ensureNoTrailingPeriod(cleanPhrase(rc.NextChecks[0]))))
+	}
+	return fmt.Sprintf("For %s, there is not enough evidence to name a root cause yet.", speakTarget(s.Target))
 }
 
 func speakTarget(t model.Target) string {

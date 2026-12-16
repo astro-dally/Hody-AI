@@ -6,13 +6,16 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"strings"
+	"sync"
 	"time"
 
 	"hody/internal/gateway"
 	"hody/internal/model"
 )
 
-// Timings captures millisecond-level voice pipeline latencies.
+// Timings captures millisecond-level voice pipeline latencies across every stage:
+// speech_end -> transcript_ready -> llm_first_token -> first_audio_byte -> playback_done.
 type Timings struct {
 	SpeechEnd       time.Time `json:"speech_end"`
 	TranscriptReady time.Time `json:"transcript_ready"`
@@ -28,9 +31,20 @@ type Timings struct {
 	TotalMs            int64 `json:"total_ms"`
 }
 
+// DiagnoseHooks receives real-time callbacks during diagnosis so TTS can begin
+// on the first summary sentence while propose_fix and review_fix are still running.
+type DiagnoseHooks struct {
+	OnLLMFirstToken func(time.Time)
+	OnSessionUpdate func(model.Session)
+}
+
 // DiagnoseFunc runs the Hody diagnosis pipeline for a target and a
 // gateway-processed query evidence item.
 type DiagnoseFunc func(ctx context.Context, gw *gateway.Gateway, target model.Target, queryEv model.Evidence) (*model.Session, error)
+
+// StreamDiagnoseFunc is an optional DiagnoseFunc that wires DiagnoseHooks into
+// the underlying LLM client and pipeline engine for overlapped streaming TTS.
+type StreamDiagnoseFunc func(ctx context.Context, gw *gateway.Gateway, target model.Target, queryEv model.Evidence, hooks DiagnoseHooks) (*model.Session, error)
 
 // Request describes one voice diagnosis invocation.
 type Request struct {
@@ -57,6 +71,7 @@ type Result struct {
 	AudioWAV            []byte         `json:"-"`
 	VAD                 VADStats       `json:"vad"`
 	Timings             Timings        `json:"timings"`
+	StreamedEarly       bool           `json:"streamed_early"`
 }
 
 // Corrector optionally normalizes STT output using cluster/domain vocabulary.
@@ -76,19 +91,20 @@ type Correction struct {
 // Pipeline wires VAD, STT, transcript correction, gateway, diagnosis,
 // spoken summary generation, secret redaction, TTS, and optional playback.
 type Pipeline struct {
-	STT       SpeechToText
-	TTS       TextToSpeech
-	VAD       VADConfig
-	Corrector Corrector
-	Player    Player
-	Logger    *log.Logger
-	Diagnose  DiagnoseFunc
+	STT            SpeechToText
+	TTS            TextToSpeech
+	VAD            VADConfig
+	Corrector      Corrector
+	Player         Player
+	Logger         *log.Logger
+	Diagnose       DiagnoseFunc
+	StreamDiagnose StreamDiagnoseFunc
 }
 
 // Run executes the end-to-end voice pipeline on one audio query.
 func (p *Pipeline) Run(ctx context.Context, req Request) (Result, error) {
 	var res Result
-	if p.STT == nil || p.TTS == nil || p.Diagnose == nil {
+	if p.STT == nil || p.TTS == nil || (p.Diagnose == nil && p.StreamDiagnose == nil) {
 		return res, fmt.Errorf("voice pipeline is missing required STT, TTS, or Diagnose dependency")
 	}
 
@@ -148,8 +164,67 @@ func (p *Pipeline) Run(ctx context.Context, req Request) (Result, error) {
 		return res, err
 	}
 
+	// Set up streaming early-TTS state: as soon as conclude completes with a
+	// RootCause, synthesize Sentence 1 immediately while propose_fix & review_fix run.
+	type earlyChunk struct {
+		sentence string
+		wav      []byte
+		readyAt  time.Time
+		err      error
+	}
+	var earlyOnce sync.Once
+	var earlyCh chan earlyChunk
+	var llmTokenOnce sync.Once
+	var earlyMu sync.Mutex
+	var earlyStarted bool
+	var earlySentence string
+
+	hooks := DiagnoseHooks{
+		OnLLMFirstToken: func(ts time.Time) {
+			llmTokenOnce.Do(func() {
+				res.Timings.LLMFirstToken = ts
+			})
+		},
+		OnSessionUpdate: func(snap model.Session) {
+			if snap.RootCause == nil {
+				return
+			}
+			s1 := SpokenRootCauseSentence(&snap)
+			if s1 == "" {
+				return
+			}
+			earlyOnce.Do(func() {
+				// Hard constraint: redact before TTS even on the early sentence.
+				redactedS1, _ := gw.RedactText(s1)
+				if strings.TrimSpace(redactedS1) == "" {
+					return
+				}
+				earlyMu.Lock()
+				earlyStarted = true
+				earlySentence = redactedS1
+				earlyCh = make(chan earlyChunk, 1)
+				earlyMu.Unlock()
+
+				go func(text string, ch chan earlyChunk) {
+					r, serr := p.TTS.Synthesize(ctx, text, req.Language)
+					if serr != nil {
+						ch <- earlyChunk{sentence: text, err: serr}
+						return
+					}
+					b, rerr := io.ReadAll(io.LimitReader(r, 16<<20))
+					ch <- earlyChunk{sentence: text, wav: b, readyAt: time.Now(), err: rerr}
+				}(redactedS1, earlyCh)
+			})
+		},
+	}
+
 	diagStart := time.Now()
-	sess, err := p.Diagnose(ctx, gw, target, queryEv)
+	var sess *model.Session
+	if p.StreamDiagnose != nil {
+		sess, err = p.StreamDiagnose(ctx, gw, target, queryEv, hooks)
+	} else {
+		sess, err = p.Diagnose(ctx, gw, target, queryEv)
+	}
 	res.Session = sess
 	res.Timings.DiagnosisMs = time.Since(diagStart).Milliseconds()
 	if err != nil && sess == nil {
@@ -166,10 +241,58 @@ func (p *Pipeline) Run(ctx context.Context, req Request) (Result, error) {
 	res.SummaryRedactions = n
 
 	ttsStart := time.Now()
-	wavBytes, firstByteAt, err := p.synthesizeSentences(ctx, redacted, req.Language, req.Play)
-	if err != nil {
-		return res, fmt.Errorf("tts: %w", err)
+	var firstByteAt time.Time
+	var clips [][]byte
+
+	earlyMu.Lock()
+	didEarly := earlyStarted
+	earlyText := earlySentence
+	earlyResultCh := earlyCh
+	earlyMu.Unlock()
+
+	sentences := SplitSentences(redacted)
+	if len(sentences) == 0 {
+		sentences = []string{redacted}
 	}
+
+	remaining := sentences
+	if didEarly && earlyResultCh != nil && len(sentences) > 0 && sentences[0] == earlyText {
+		res.StreamedEarly = true
+		ec := <-earlyResultCh
+		if ec.err != nil {
+			return res, fmt.Errorf("tts (early): %w", ec.err)
+		}
+		firstByteAt = ec.readyAt
+		clips = append(clips, ec.wav)
+		if req.Play && p.Player != nil {
+			if perr := p.Player.Play(ctx, bytes.NewReader(ec.wav)); perr != nil {
+				return res, perr
+			}
+		}
+		remaining = sentences[1:]
+	}
+
+	if len(remaining) > 0 {
+		restWAV, restFirst, terr := p.synthesizeSentences(ctx, remaining, req.Language, req.Play)
+		if terr != nil {
+			return res, fmt.Errorf("tts: %w", terr)
+		}
+		if firstByteAt.IsZero() {
+			firstByteAt = restFirst
+		}
+		clips = append(clips, restWAV)
+	}
+
+	var wavBytes []byte
+	if len(clips) == 1 {
+		wavBytes = clips[0]
+	} else if len(clips) > 1 {
+		wavBytes, err = ConcatWAV(clips...)
+		if err != nil {
+			return res, fmt.Errorf("tts concat: %w", err)
+		}
+	}
+
 	res.AudioWAV = wavBytes
 	res.Timings.FirstAudioByte = firstByteAt
 	res.Timings.TTSMs = time.Since(ttsStart).Milliseconds()
@@ -181,10 +304,9 @@ func (p *Pipeline) Run(ctx context.Context, req Request) (Result, error) {
 	return res, err
 }
 
-func (p *Pipeline) synthesizeSentences(ctx context.Context, text, lang string, play bool) ([]byte, time.Time, error) {
-	sentences := SplitSentences(text)
+func (p *Pipeline) synthesizeSentences(ctx context.Context, sentences []string, lang string, play bool) ([]byte, time.Time, error) {
 	if len(sentences) == 0 {
-		sentences = []string{text}
+		return nil, time.Time{}, nil
 	}
 
 	type chunkResult struct {
@@ -193,8 +315,8 @@ func (p *Pipeline) synthesizeSentences(ctx context.Context, text, lang string, p
 		err error
 	}
 	results := make(chan chunkResult, len(sentences))
-	// Synthesize sentence chunks concurrently so sentence 1 starts playing/arriving
-	// as early as possible while later sentences finish synthesizing.
+	// Synthesize sentence chunks concurrently so sentence 1 starts playing
+	// immediately while later sentences finish synthesizing.
 	for i, s := range sentences {
 		go func(idx int, sentence string) {
 			r, err := p.TTS.Synthesize(ctx, sentence, lang)
@@ -217,10 +339,8 @@ func (p *Pipeline) synthesizeSentences(ctx context.Context, text, lang string, p
 		if cr.err != nil {
 			return nil, firstByteAt, cr.err
 		}
-		if cr.idx == 0 || firstByteAt.IsZero() {
-			if cr.idx == 0 || !received[0] {
-				firstByteAt = time.Now()
-			}
+		if cr.idx == 0 || (firstByteAt.IsZero() && !received[0]) {
+			firstByteAt = time.Now()
 		}
 		ordered[cr.idx] = cr.wav
 		received[cr.idx] = true

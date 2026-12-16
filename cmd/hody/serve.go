@@ -78,15 +78,16 @@ func cmdServe(args []string, stderr io.Writer) error {
 			VAD:       voice.DefaultVADConfig,
 			Corrector: voice.NewTermCorrector(vocab, 0),
 			Logger:    log.New(stderr, "", 0),
-			Diagnose: func(ctx context.Context, gw *gateway.Gateway, target model.Target, queryEv model.Evidence) (*model.Session, error) {
+			StreamDiagnose: func(ctx context.Context, gw *gateway.Gateway, target model.Target, queryEv model.Evidence, hooks voice.DiagnoseHooks) (*model.Session, error) {
 				s := pipeline.NewSession(target)
 				s.Query = &queryEv
 				diag := o
 				diag.file = target.File
-				deps, err := liveDepsWithGateway(gw, target, diag, st, filepath.Join(st.Dir(), "llm-requests", s.ID))
+				deps, err := liveDepsWithGateway(gw, target, diag, st, filepath.Join(st.Dir(), "llm-requests", s.ID), hooks.OnLLMFirstToken)
 				if err != nil {
 					return nil, err
 				}
+				deps.Notify = hooks.OnSessionUpdate
 				err = pipeline.New(deps).Run(ctx, s)
 				return s, err
 			},
