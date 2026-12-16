@@ -46,6 +46,7 @@ export HODY_LLM_BASE_URL=http://localhost:11434/v1 HODY_LLM_MODEL=qwen3:32b
 
 hody doctor                              # checks Docker, Kubernetes and the AI
 hody diagnose docker my-container        # or: hody serve, for the web page
+hody voice --file query.wav              # or ask by voice (mic / WAV -> answer.wav)
 ```
 
 New to Hody? **[Getting started](docs/GETTING_STARTED.md)** takes you from
@@ -96,6 +97,22 @@ in the "no findable cause" case the AI still names a cause.
 **More failures are coming.** The [roadmap](ROADMAP.md) lists the next ones,
 and each is a good way to contribute.
 
+## Voice mode
+
+Ask Hody why a container or pod failed by speaking and hear back a short,
+redacted spoken diagnosis (up to 3 sentences; full diff in the terminal).
+Supports **Sarvam AI** (`SARVAM_API_KEY`, English/Hindi/Tamil/code-mixed) or a
+zero-key local **faster-whisper + Piper** sidecar, plus a mic button in `hody serve`
+(`/voice`).
+
+```sh
+# Offline local sidecar or Sarvam AI (SARVAM_API_KEY)
+hody voice --file query.wav --out answer.wav
+```
+
+See [Voice mode](docs/voice-mode.md) for provider setup, architecture,
+cluster-aware transcript correction, and evaluation results.
+
 ## Install
 
 | Where | How |
@@ -130,6 +147,7 @@ Found a security problem? Report it [privately](.github/SECURITY.md).
 |---|---|
 | [Getting started](docs/GETTING_STARTED.md) | Install, set up a model, your first diagnosis, troubleshooting |
 | [Usage](docs/USAGE.md) | Every command and option, with walkthroughs |
+| [Voice mode](docs/voice-mode.md) | Voice mode setup (Sarvam & local), architecture, and eval results |
 | [Architecture](docs/ARCHITECTURE.md) | How the pipeline and the gateway work inside |
 | [Security](docs/SECURITY.md) | The threat model: what each promise covers, and its limits |
 | [Live results](docs/LIVE_EVAL.md) | The recorded live run; earlier runs in `docs/live-runs/` |

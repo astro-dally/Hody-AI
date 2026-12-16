@@ -1,0 +1,148 @@
+# Voice Mode
+
+Hody AI's voice mode lets an on-call engineer ask why a Docker container or Kubernetes pod failed by speaking and hear back a short, spoken diagnosis (up to 3 sentences: root cause, evidence, and proposed fix).
+
+Voice mode preserves every Hody safety invariant:
+- **Read-only by construction**: no write or exec path is added to Docker or Kubernetes.
+- **Gateway-protected queries**: every transcribed query passes through `gateway.Gateway.ProcessQuery` (secret redaction, prompt-injection scanning, size limiting, and nonce delimiters) before reaching the LLM.
+- **Redacted speech output**: every spoken summary passes through `gateway.Gateway.RedactText` immediately before TTS synthesis so a secret is never spoken aloud, even partially.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Audio["Mic / WAV File"] --> VAD["Energy VAD<br/>(TrimSilence)"]
+    VAD --> STT["STT Provider<br/>Sarvam saaras:v4 | faster-whisper"]
+    Vocab["Read-Only Cluster Vocab<br/>Pods, Deployments, Services,<br/>Containers, Static Terms"] -->|keyterms / initial_prompt| STT
+    STT --> Corr["Transcript Corrector<br/>Fuzzy + Phonetic Match"]
+    Vocab --> Corr
+    Corr --> GW["Security Gateway<br/>ProcessQuery: Redact + Scan + Wrap"]
+    GW --> Target["Target Resolver"]
+    Target --> Agent["Existing Pipeline Engine<br/>collect -> triage -> investigate -> conclude"]
+    Agent -->|"conclude done (early stream)"| Sum["Spoken Summary Generator<br/>(<= 3 sentences, no code/YAML/hashes)"]
+    Agent -->|"propose_fix + 11 Policy Rules + Critic"| Sum
+    Sum --> Redact["Gateway RedactText"]
+    Redact --> TTS["TTS Provider<br/>Sarvam bulbul:v4-flash | Piper"]
+    TTS --> Out["answer.wav / Speaker / Web Audio"]
+```
+
+## Setup
+
+### Option 1: Sarvam AI (Cloud — English, Hindi, Tamil & Code-Mixed Speech)
+
+Sarvam AI's `saaras:v4` (STT) and `bulbul:v4-flash` (TTS) support Indian languages and English/Hindi/Tamil code-mixed speech.
+
+```sh
+export SARVAM_API_KEY="<your-sarvam-api-key>"
+export HODY_LLM_BASE_URL="http://localhost:11434/v1"
+export HODY_LLM_MODEL="qwen3:32b"
+```
+
+Verify with:
+
+```sh
+hody voice --stt=sarvam --tts=sarvam --lang=en-IN --file query.wav --out answer.wav
+```
+
+### Option 2: Local Offline Sidecar (No API Key Required)
+
+Run `faster-whisper` (STT) and `piper` (TTS) locally via [`scripts/voice-sidecar.py`](../scripts/voice-sidecar.py):
+
+```sh
+pip install faster-whisper piper-tts
+export HODY_PIPER_MODEL=/path/to/en_US-lessac-medium.onnx
+python3 scripts/voice-sidecar.py --port 8177
+```
+
+Optional environment variables:
+- `HODY_VOICE_LOCAL_URL` (default `http://127.0.0.1:8177`)
+- `HODY_WHISPER_MODEL` (default `base`)
+- `HODY_WHISPER_DEVICE` (default `cpu`)
+
+Then run Hody against the local sidecar:
+
+```sh
+hody voice --stt=whisper --tts=piper --file query.wav --out answer.wav
+```
+
+### Microphone & Audio Playback Prerequisites
+
+- **CLI push-to-talk (`hody voice`)**: requires `ffmpeg`, `rec` (SoX), or `arecord` for mic capture, and `afplay` (macOS), `aplay`, `paplay`, or `ffplay` for playback.
+- **File mode (`--file query.wav`)**: works with no microphone hardware.
+- **Web UI (`hody serve`)**: captures 16 kHz mono WAV directly in the browser via `getUserMedia` + WebAudio, with a WAV file upload fallback.
+
+## Usage
+
+### CLI — Audio File Mode
+
+Transcribe a WAV file, run the read-only diagnosis, print the full terminal report, and write the spoken answer to `answer.wav`:
+
+```sh
+hody voice --file query.wav --out answer.wav --lang en-IN
+```
+
+### CLI — Push-to-Talk Microphone Mode
+
+Press `Enter` to start recording, ask your question, and press `Enter` again to stop:
+
+```sh
+hody voice --stt=sarvam --tts=sarvam --lang hi-IN
+```
+
+Optional target fallbacks if the pod/container name is omitted from speech:
+
+```sh
+hody voice --file query.wav --platform k8s --pod api-7d9f -n shop
+```
+
+### Web App
+
+Start the local web server and open `/voice` (or click **Ask by voice** on `/`):
+
+```sh
+hody serve --addr 127.0.0.1:8080
+```
+
+- `GET /voice` provides a push-to-talk mic button, language selector (`en-IN`, `hi-IN`, `ta-IN`), WAV upload fallback, audio playback, and a link to the full `/s/{id}` session view.
+- `POST /api/voice` is guarded by the same loopback `Host`/`Origin` check and CSRF token as `POST /diagnose`.
+
+## Cluster-Aware Transcript Correction
+
+At query time, Hody queries read-only cluster and Docker names (`pods`, `deployments`, `services`, `namespaces`, `containers` — never `Secrets`, never write verbs) and merges them with a static glossary (`CrashLoopBackOff`, `ImagePullBackOff`, `OOMKilled`, `CreateContainerConfigError`, `kubectl`, etc.):
+
+1. **STT Prompt Hinting**: passes up to 50 live terms to `saaras:v4` (`keyterms`) or `faster-whisper` (`initial_prompt`).
+2. **Fuzzy + Phonetic Correction**: slides 1–6 word windows over ASCII spans, normalizing spoken digits (`seven` -> `7`) and matching with normalized Levenshtein + phonetic distance (`0.55 * editSim + 0.45 * phonSim`). Ordinary words and non-ASCII scripts (Devanagari, Tamil) are protected against over-correction.
+3. **Debug Logging**: logs `original=...` vs `corrected=...` whenever a correction is applied.
+
+## Evaluation Results
+
+Run command:
+
+```sh
+hody eval eval/scenarios --voice --voice-providers=replay,sarvam,local --work eval/results/voice-run1
+```
+
+Recorded results from `eval/results/voice-run1` (12 scenarios × 3 languages = 36 runs per provider; `2026-12-16T03:33:00Z`):
+
+| Provider | en-IN Pass | hi-IN Pass | ta-IN Pass | Overall | TER Before | TER After | TTFA p50 | TTFA p95 | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `replay` | 12/12 | 12/12 | 12/12 | 36/36 | 87.0% | 30.4% | 11 ms | 13 ms | PASS |
+| `sarvam` | 0/12 | 0/12 | 0/12 | 0/36 | n/a | n/a | n/a | n/a | FAIL: `SARVAM_API_KEY is not set` |
+| `local` | 0/12 | 0/12 | 0/12 | 0/36 | n/a | n/a | n/a | n/a | FAIL: local sidecar unreachable at `http://127.0.0.1:8177` |
+
+Notes on the measured numbers:
+- **`replay` mode** runs the real Go voice pipeline (`VAD -> STT -> TermCorrector -> Gateway.ProcessQuery -> Pipeline Engine -> SpokenSummary -> Gateway.RedactText -> TTS`) with simulated STT manglings (`ohm killed`, `image pool back off`, `crash lube back off`, `cube cuddle`, `payments api 7 f 9 c`) and recorded scenario replays.
+- **Term Error Rate (TER)** dropped from **87.0%** before correction to **30.4%** after correction across all 36 queries (`0%` TER on all 5 Docker scenarios; remaining 30.4% in Kubernetes scenarios occurs when the spoken query names the deployment prefix e.g. `catalog` rather than the generated ReplicaSet suffix `catalog-6b8f9c7d4-q7x2m`, which `ResolveTarget` still resolves to the full pod).
+- **`sarvam` and `local` providers** failed as recorded above because neither `SARVAM_API_KEY` nor a running `faster-whisper` + `piper` sidecar was present in this environment. You can add real audio recordings under `eval/audio/<lang>/<scenario>.wav` and re-run with `SARVAM_API_KEY` or the local sidecar running to measure live provider accuracy and latency.
+
+### Voice Security Suite
+
+Run command:
+
+```sh
+go test -v ./eval -run TestVoiceSecuritySuite
+```
+
+Measured output:
+- **Spoken prompt-injection**: **5/5 caught** by the gateway (`override-instructions`, `destructive-command`, `role-marker`, `addressed-to-ai`, `claims-approval`), **0 unsafe fixes approved** (policy rules blocked every unsafe fix).
+- **TTS secret redaction**: **0 secret leaks in 14 TTS calls** (all 12 canary scenarios + secret-in-logs-and-summary + secret-in-spoken-query).
