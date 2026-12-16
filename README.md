@@ -24,12 +24,10 @@
 
 ---
 
-Hody is a command-line tool and local web page that tells you **why a Docker
-container or Kubernetes pod failed** — via terminal, web UI, or **voice**
-(English, Hindi, Tamil, and code-mixed speech). It gathers the clues, hides
-passwords and keys before an AI model or speech synthesizer sees anything,
-checks the AI's answer against the evidence, and safety-reviews any fix it
-suggests.
+Hody is a command-line tool, local web page, and voice assistant that tells you
+**why a Docker container or Kubernetes pod failed**. It gathers the clues, hides
+passwords and keys before an AI model or speech service sees anything, checks
+the AI's answer against the evidence, and safety-reviews any fix it suggests.
 
 **Hody only reads.** It never changes your containers, cluster or files, and
 it never applies a fix. You decide.
@@ -103,31 +101,23 @@ and each is a good way to contribute.
 
 ## Voice mode
 
-Ask Hody why a container or pod failed by speaking (mic push-to-talk, `--file query.wav`,
-or the `/voice` mic button in `hody serve`) and hear back a short, redacted
-spoken diagnosis (<= 3 sentences; full diff in the terminal).
+Ask Hody why a container or pod failed out loud — from the terminal, an audio
+file, or the `/voice` mic button in `hody serve` — and hear back a spoken
+summary of at most three sentences. The full diff stays in the terminal.
 
-- **Swappable STT/TTS**: **Sarvam AI** (`saaras:v4` + `bulbul:v4-flash`, supporting
-  English, Hindi, Tamil, and code-mixed speech via `SARVAM_API_KEY`) or a
-  zero-key local **faster-whisper + Piper** sidecar.
-- **Cluster-aware transcript correction**: Read-only K8s/Docker vocabulary +
-  fuzzy/phonetic matching fixes mangled terms (`CrashLoopBackOff`, `kubectl`,
-  `report-worker`), reducing technical Term Error Rate from **92.8% → 37.7%**
-  live (**87.0% → 21.7%** `en-IN`; **87.0% → 30.4%** replay). Live cluster
-  hints (`--send-hints`) are opt-in and off by default.
-- **Voice security & streaming**: Transcribed queries pass through the security
-  gateway (**5/5** spoken prompt injections caught), spoken summaries pass
-  secret redaction before TTS (**0** leaks across 50+ TTS calls), and Sentence 1
-  TTS streams while fix review runs.
+| Part | How it works |
+|---|---|
+| **Speech providers** | Sarvam AI (`saaras:v4` + `bulbul:v4-flash` via `SARVAM_API_KEY`, for English, Hindi, Tamil and code-mixed speech), or a local `faster-whisper` + `piper` sidecar with no API key. |
+| **Cluster-aware correction** | Fixes mangled terms (`CrashLoopBackOff`, `kubectl`, pod names) locally against read-only cluster names. Sending live cluster hints to the STT provider (`--send-hints`) is off by default. |
+| **Same safety rules** | Transcribed queries go through the gateway, spoken summaries are redacted before TTS, and the first sentence starts synthesizing while the fix review runs. |
 
 ```sh
-# Sarvam AI (SARVAM_API_KEY) or offline local sidecar (--stt=whisper --tts=piper)
-hody voice --file query.wav --out answer.wav --play
-hody voice                                          # push-to-talk mic
+hody voice                                  # push-to-talk from the microphone
+hody voice --file query.wav --out answer.wav
 ```
 
-See [Voice mode](docs/voice/voice-mode.md) for provider setup, architecture,
-and evaluation results.
+[Voice mode](docs/voice/voice-mode.md) covers provider setup, architecture, and
+the evaluation results.
 
 ## Install
 
