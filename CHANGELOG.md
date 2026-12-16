@@ -8,6 +8,20 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Per-stage voice evaluation latencies (`stt_ms`, `correction_ms`, `llm_ms`,
+  `tts_ms`, `total_ms`), per-language `p50`/`p95` breakdowns, and raw/corrected
+  term error counts in `eval/voice_eval.go`.
+
+### Documentation
+
+- Recorded the `saaras:v4` `mode="codemix"` live voice evaluation (`13/33`
+  with `llama3.2:3b`; TER reduced `93.9% -> 22.7%` across `en-IN`/`hi-IN`/`ta-IN`)
+  in `docs/voice/voice-mode.md` and `docs/eval/live-runs/2026-12-16-voice-codemix.md`.
+
+## [0.3.0] - 2026-12-16
+
+### Added
+
 - **Voice mode (`hody voice`):** ask why a container or pod failed aloud
   (push-to-talk from the microphone, or `--file query.wav`), read the full
   diagnosis in the terminal, and get a short spoken summary of at most three
@@ -147,6 +161,7 @@ The first release: the version measured in the final live evaluation
   race detector, the replay evaluation, govulncheck, the Docker image,
   and the read-only ClusterRole on a kind cluster.
 
+[0.3.0]: https://github.com/astro-dally/Hody-AI/releases/tag/v0.3.0
 [0.2.0]: https://github.com/astro-dally/Hody-AI/releases/tag/v0.2.0
 [0.1.1]: https://github.com/astro-dally/Hody-AI/releases/tag/v0.1.1
 [0.1.0]: https://github.com/astro-dally/Hody-AI/releases/tag/v0.1.0

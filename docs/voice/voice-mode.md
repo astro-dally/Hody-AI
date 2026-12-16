@@ -124,7 +124,23 @@ hody eval eval/scenarios --voice --voice-providers=replay,sarvam,local --work ev
 
 Recorded results (12 scenarios × 3 languages = 36 runs per provider):
 
-#### 1. Live Run (`sarvam` STT/TTS + `llama3.2:3b` + real Docker & `kind-demo`, `2026-12-16T07:05Z–07:21Z`)
+#### 1. Latest Live Run — `v0.3.0` (`sarvam` `saaras:v4` `mode="codemix"` + `llama3.2:3b`, `2026-12-16`)
+
+Run across **11 of 12 scenarios (`33` runs, all TTS-generated audio via `bulbul:v4-flash`; `--send-hints` off)** on live Docker and `kind-demo` (`docker-mount-permission` skipped on macOS because `live/setup.sh` requires Linux `sudo chown root:root`). Full per-run log: [`docs/eval/live-runs/2026-12-16-voice-codemix.md`](../eval/live-runs/2026-12-16-voice-codemix.md).
+
+| Language | Pass Rate | TER Before (Errors/Terms) | TER After (Errors/Terms) | STT p50 / p95 | LLM p50 / p95 | TTS p50 / p95 | TTFA p50 / p95 |
+|---|---|---|---|---|---|---|---|
+| `en-IN` | 4/11 (36.4%) | 90.9% (20/22) | 18.2% (4/22) | 436 / 587 ms | 16,132 / 37,208 ms | 1,241 / 4,293 ms | 17,350 / 38,761 ms |
+| `hi-IN` | 5/11 (45.5%) | 95.5% (21/22) | 13.6% (3/22) | 466 / 563 ms | 12,591 / 34,742 ms | 1,647 / 3,530 ms | 13,644 / 36,416 ms |
+| `ta-IN` | 4/11 (36.4%) | 95.5% (21/22) | 36.4% (8/22) | 431 / 683 ms | 14,409 / 29,242 ms | 1,223 / 3,260 ms | 12,667 / 22,324 ms |
+| **Overall** | **13/33 (39.4%)** | **93.9% (62/66)** | **22.7% (15/66)** | **464 / 587 ms** | **14,759 / 34,742 ms** | **1,289 / 3,530 ms** | **14,505 / 36,416 ms** |
+
+Notes on the `codemix` live run:
+- Switching `saaras:v4` to `mode="codemix"` (`1558695`) cut post-correction TER in `hi-IN` from **43.5% -> 13.6% (`3/22`)** and in `ta-IN` from **47.8% -> 36.4% (`8/22`)**, yielding **22.7% (`15/66`)** TER overall (`0` secret leaks across all `33` runs).
+- **Failures separated by stage (20 failures total):** `1` transcription/correction miss (`ta-IN / docker-command-not-found`: `API gateway-இன்` resolved `target=API` instead of `api-gateway`), and `19` `llama3.2:3b` LLM failures (all 19 resolved the exact live container or K8s pod; `10/19` had `0` term errors in the corrected transcript and `9/19` had residual K8s hex pod-hash or minor spelling errors while still resolving the live pod).
+- **Audio source:** all `33` queries were TTS-generated (`audio_source: "tts"`); no human-recorded clips (`eval/audio/`) were present.
+
+#### 2. Earlier Live Run — Pre-`codemix` (`sarvam` `saaras:v4` `mode="transcribe"` + `llama3.2:3b`, `2026-12-16T07:05Z–07:21Z`)
 
 | Provider | Language | Pass Rate | TER Before | TER After | TTFA p50 | TTFA p95 |
 |---|---|---|---|---|---|---|
@@ -133,12 +149,9 @@ Recorded results (12 scenarios × 3 languages = 36 runs per provider):
 | `sarvam` | `ta-IN` | 4/12 | 95.7% (22/23) | 47.8% (11/23) | 15,472 ms | 38,206 ms |
 | `sarvam` | **Overall** | **16/36** | **92.8% (64/69)** | **37.7% (26/69)** | **16,626 ms** | **34,065 ms** |
 
-Notes on the live run:
-- Run against real Docker containers, a real `kind-demo` Kubernetes cluster, Sarvam `saaras:v4` / `bulbul:v4-flash`, and `llama3.2:3b` (2.0 GB) via Ollama over Tailscale (`scripts/llm-proxy.py`).
-- All 20 scenario failures were `llama3.2:3b` schema/JSON omissions (`missing required fields`) or premature `insufficient_evidence` abstentions (zero voice pipeline crashes; 0 secret leaks).
-- This live run used `mode="transcribe"` before commit `1558695` switched Sarvam `saaras:v4` to `mode="codemix"`, which preserves English technical terms in Latin script inside `hi-IN` and `ta-IN` speech.
+Notes: ran before `1558695` enabled `mode="codemix"`; all 20 failures were `llama3.2:3b` schema omissions or premature abstentions (`0` voice crashes, `0` secret leaks).
 
-#### 2. Replay Run (`replay`, `2026-12-16T03:33:00Z`)
+#### 3. Replay Run (`replay`, `2026-12-16T03:33:00Z`)
 
 | Provider | en-IN Pass | hi-IN Pass | ta-IN Pass | Overall | TER Before | TER After | TTFA p50 | TTFA p95 | Status |
 |---|---|---|---|---|---|---|---|---|---|

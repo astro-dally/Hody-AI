@@ -58,6 +58,9 @@ func TestVoiceEvalHarness(t *testing.T) {
 	if replaySum.TTFA.Count != 36 || replaySum.TTFA.P95Ms < replaySum.TTFA.P50Ms {
 		t.Fatalf("unexpected TTFA stats: %+v", replaySum.TTFA)
 	}
+	if replaySum.STT.Count != 36 || replaySum.LLM.Count != 36 || replaySum.TTS.Count != 36 {
+		t.Fatalf("expected per-stage latency counts of 36, got stt=%d llm=%d tts=%d", replaySum.STT.Count, replaySum.LLM.Count, replaySum.TTS.Count)
+	}
 
 	// Check recorded clip was picked up for en-IN/docker-oom.
 	foundRecorded := false

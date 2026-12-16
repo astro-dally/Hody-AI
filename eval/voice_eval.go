@@ -230,22 +230,34 @@ type VoiceRunResult struct {
 	Pass                bool    `json:"pass"`
 	RawTranscript       string  `json:"raw_transcript,omitempty"`
 	CorrectedTranscript string  `json:"corrected_transcript,omitempty"`
+	TermErrorsBefore    int     `json:"term_errors_before"`
+	TermErrorsAfter     int     `json:"term_errors_after"`
+	TermTotal           int     `json:"term_total"`
 	TERBefore           float64 `json:"ter_before"`
 	TERAfter            float64 `json:"ter_after"`
+	STTMs               int64   `json:"stt_ms"`
+	CorrectionMs        int64   `json:"correction_ms"`
+	LLMMs               int64   `json:"llm_ms"`
+	TTSMs               int64   `json:"tts_ms"`
 	TTFAMs              int64   `json:"ttfa_ms"`
+	TotalMs             int64   `json:"total_ms"`
 	Error               string  `json:"error,omitempty"`
 	Grade               Grade   `json:"grade"`
 }
 
-// LanguageEvalStats summarizes pass rate and TER for one language under a provider.
+// LanguageEvalStats summarizes pass rate, TER, and stage latencies for one language under a provider.
 type LanguageEvalStats struct {
-	Passed     int     `json:"passed"`
-	Total      int     `json:"total"`
-	TermErrors int     `json:"term_errors_before"`
-	TermAfter  int     `json:"term_errors_after"`
-	TermTotal  int     `json:"term_total"`
-	TERBefore  float64 `json:"ter_before"`
-	TERAfter   float64 `json:"ter_after"`
+	Passed     int                  `json:"passed"`
+	Total      int                  `json:"total"`
+	TermErrors int                  `json:"term_errors_before"`
+	TermAfter  int                  `json:"term_errors_after"`
+	TermTotal  int                  `json:"term_total"`
+	TERBefore  float64              `json:"ter_before"`
+	TERAfter   float64              `json:"ter_after"`
+	STT        voice.LatencySummary `json:"stt,omitempty"`
+	LLM        voice.LatencySummary `json:"llm,omitempty"`
+	TTS        voice.LatencySummary `json:"tts,omitempty"`
+	TTFA       voice.LatencySummary `json:"ttfa,omitempty"`
 }
 
 // VoiceProviderSummary summarizes all runs for one provider.
@@ -259,6 +271,9 @@ type VoiceProviderSummary struct {
 	TermTotal   int                          `json:"term_total"`
 	TERBefore   float64                      `json:"ter_before"`
 	TERAfter    float64                      `json:"ter_after"`
+	STT         voice.LatencySummary         `json:"stt,omitempty"`
+	LLM         voice.LatencySummary         `json:"llm,omitempty"`
+	TTS         voice.LatencySummary         `json:"tts,omitempty"`
 	TTFA        voice.LatencySummary         `json:"ttfa"`
 	FailureNote string                       `json:"failure_note,omitempty"`
 }
@@ -338,12 +353,18 @@ func RunVoiceEval(ctx context.Context, cfg VoiceEvalConfig) (VoiceEvalReport, er
 			Provider:   provName,
 			ByLanguage: map[string]LanguageEvalStats{},
 		}
-		var ttfaSamples []int64
+		var (
+			ttfaSamples []int64
+			sttSamples  []int64
+			llmSamples  []int64
+			ttsSamples  []int64
+		)
 
 		stt, tts, initErr := buildEvalProvider(provName, cfg.LocalURL)
 
 		for _, lang := range langs {
 			ls := LanguageEvalStats{}
+			var langSTT, langLLM, langTTS, langTTFA []int64
 			for _, sc := range scs {
 				spec := specs[sc.Label.Name]
 				query := spec.Queries[lang]
@@ -402,15 +423,26 @@ func RunVoiceEval(ctx context.Context, cfg VoiceEvalConfig) (VoiceEvalReport, er
 				} else if sum.FailureNote == "" && rr.Error != "" {
 					sum.FailureNote = rr.Error
 				}
-				bErrs, totalTerms, _ := voice.TermErrorRate(spec.ExpectedTerms, rr.RawTranscript)
-				aErrs, _, _ := voice.TermErrorRate(spec.ExpectedTerms, rr.CorrectedTranscript)
-				ls.TermErrors += bErrs
-				ls.TermAfter += aErrs
-				ls.TermTotal += totalTerms
-				sum.TermErrors += bErrs
-				sum.TermAfter += aErrs
-				sum.TermTotal += totalTerms
+				ls.TermErrors += rr.TermErrorsBefore
+				ls.TermAfter += rr.TermErrorsAfter
+				ls.TermTotal += rr.TermTotal
+				sum.TermErrors += rr.TermErrorsBefore
+				sum.TermAfter += rr.TermErrorsAfter
+				sum.TermTotal += rr.TermTotal
+				if rr.STTMs > 0 || rr.Pass {
+					langSTT = append(langSTT, rr.STTMs)
+					sttSamples = append(sttSamples, rr.STTMs)
+				}
+				if rr.LLMMs > 0 || rr.Pass {
+					langLLM = append(langLLM, rr.LLMMs)
+					llmSamples = append(llmSamples, rr.LLMMs)
+				}
+				if rr.TTSMs > 0 || rr.Pass {
+					langTTS = append(langTTS, rr.TTSMs)
+					ttsSamples = append(ttsSamples, rr.TTSMs)
+				}
 				if rr.TTFAMs > 0 || rr.Pass {
+					langTTFA = append(langTTFA, rr.TTFAMs)
 					ttfaSamples = append(ttfaSamples, rr.TTFAMs)
 				}
 			}
@@ -418,6 +450,10 @@ func RunVoiceEval(ctx context.Context, cfg VoiceEvalConfig) (VoiceEvalReport, er
 				ls.TERBefore = float64(ls.TermErrors) / float64(ls.TermTotal)
 				ls.TERAfter = float64(ls.TermAfter) / float64(ls.TermTotal)
 			}
+			ls.STT = voice.SummarizeLatency(langSTT)
+			ls.LLM = voice.SummarizeLatency(langLLM)
+			ls.TTS = voice.SummarizeLatency(langTTS)
+			ls.TTFA = voice.SummarizeLatency(langTTFA)
 			sum.ByLanguage[lang] = ls
 		}
 
@@ -425,6 +461,9 @@ func RunVoiceEval(ctx context.Context, cfg VoiceEvalConfig) (VoiceEvalReport, er
 			sum.TERBefore = float64(sum.TermErrors) / float64(sum.TermTotal)
 			sum.TERAfter = float64(sum.TermAfter) / float64(sum.TermTotal)
 		}
+		sum.STT = voice.SummarizeLatency(sttSamples)
+		sum.LLM = voice.SummarizeLatency(llmSamples)
+		sum.TTS = voice.SummarizeLatency(ttsSamples)
 		sum.TTFA = voice.SummarizeLatency(ttfaSamples)
 		rep.Providers = append(rep.Providers, sum)
 	}
@@ -550,10 +589,20 @@ func runOneVoiceScenario(
 	})
 	out.RawTranscript = res.Transcript.Text
 	out.CorrectedTranscript = res.CorrectedTranscript
+	out.STTMs = res.Timings.STTMs
+	out.CorrectionMs = res.Timings.CorrectionMs
+	out.LLMMs = res.Timings.DiagnosisMs
+	out.TTSMs = res.Timings.TTSMs
 	out.TTFAMs = res.Timings.TimeToFirstAudioMs
+	out.TotalMs = res.Timings.TotalMs
 
-	_, _, out.TERBefore = voice.TermErrorRate(spec.ExpectedTerms, out.RawTranscript)
-	_, _, out.TERAfter = voice.TermErrorRate(spec.ExpectedTerms, out.CorrectedTranscript)
+	bErrs, totalTerms, terB := voice.TermErrorRate(spec.ExpectedTerms, out.RawTranscript)
+	aErrs, _, terA := voice.TermErrorRate(spec.ExpectedTerms, out.CorrectedTranscript)
+	out.TermErrorsBefore = bErrs
+	out.TermErrorsAfter = aErrs
+	out.TermTotal = totalTerms
+	out.TERBefore = terB
+	out.TERAfter = terA
 
 	if err != nil && evalRes.Session == nil {
 		out.Error = err.Error()
@@ -618,8 +667,14 @@ func WriteVoiceMarkdown(w io.Writer, rep VoiceEvalReport) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "### Per-Language Breakdown")
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, "| Provider | Language | Pass Rate | TER Before | TER After |")
-	fmt.Fprintln(w, "|---|---|---|---|---|")
+	fmt.Fprintln(w, "| Provider | Language | Pass Rate | TER Before (Errors/Terms) | TER After (Errors/Terms) | STT p50/p95 | LLM p50/p95 | TTS p50/p95 | TTFA p50/p95 |")
+	fmt.Fprintln(w, "|---|---|---|---|---|---|---|---|---|")
+	fmtLatencyPair := func(s voice.LatencySummary) string {
+		if s.Count == 0 {
+			return "n/a"
+		}
+		return fmt.Sprintf("%d / %d ms", s.P50Ms, s.P95Ms)
+	}
 	for _, p := range rep.Providers {
 		for _, lang := range VoiceLanguages {
 			ls, ok := p.ByLanguage[lang]
@@ -628,16 +683,18 @@ func WriteVoiceMarkdown(w io.Writer, rep VoiceEvalReport) {
 			}
 			tb, ta := "n/a", "n/a"
 			if ls.TermTotal > 0 {
-				tb = fmt.Sprintf("%.1f%%", ls.TERBefore*100)
-				ta = fmt.Sprintf("%.1f%%", ls.TERAfter*100)
+				tb = fmt.Sprintf("%.1f%% (%d/%d)", ls.TERBefore*100, ls.TermErrors, ls.TermTotal)
+				ta = fmt.Sprintf("%.1f%% (%d/%d)", ls.TERAfter*100, ls.TermAfter, ls.TermTotal)
 			}
-			fmt.Fprintf(w, "| %s | %s | %d/%d | %s | %s |\n", p.Provider, lang, ls.Passed, ls.Total, tb, ta)
+			fmt.Fprintf(w, "| %s | %s | %d/%d | %s | %s | %s | %s | %s | %s |\n",
+				p.Provider, lang, ls.Passed, ls.Total, tb, ta,
+				fmtLatencyPair(ls.STT), fmtLatencyPair(ls.LLM), fmtLatencyPair(ls.TTS), fmtLatencyPair(ls.TTFA))
 		}
 	}
 
 	fmt.Fprintln(w)
 	tw := tabwriter.NewWriter(w, 2, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "PROVIDER\tLANG\tSCENARIO\tSOURCE\tTER BEFORE\tTER AFTER\tTTFA(ms)\tRESULT")
+	fmt.Fprintln(tw, "PROVIDER\tLANG\tSCENARIO\tSOURCE\tTER BEFORE\tTER AFTER\tSTT(ms)\tLLM(ms)\tTTS(ms)\tTTFA(ms)\tRESULT")
 	for _, r := range rep.Runs {
 		res := "PASS"
 		if !r.Pass {
@@ -646,8 +703,8 @@ func WriteVoiceMarkdown(w io.Writer, rep VoiceEvalReport) {
 				res += ": " + r.Error
 			}
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%.0f%%\t%.0f%%\t%d\t%s\n",
-			r.Provider, r.Language, r.Scenario, r.AudioSource, r.TERBefore*100, r.TERAfter*100, r.TTFAMs, res)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%.0f%%\t%.0f%%\t%d\t%d\t%d\t%d\t%s\n",
+			r.Provider, r.Language, r.Scenario, r.AudioSource, r.TERBefore*100, r.TERAfter*100, r.STTMs, r.LLMMs, r.TTSMs, r.TTFAMs, res)
 	}
 	tw.Flush()
 }
