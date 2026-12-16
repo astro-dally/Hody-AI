@@ -75,7 +75,7 @@ func TestVADTrimSilence(t *testing.T) {
 
 func TestSarvamClient(t *testing.T) {
 	wantWAV := GenerateToneWAV(520, 150, 0.3)
-	var gotKey, gotModel, gotKeyterms string
+	var gotKey, gotModel, gotMode, gotKeyterms string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotKey = r.Header.Get("api-subscription-key")
 		switch r.URL.Path {
@@ -85,6 +85,7 @@ func TestSarvamClient(t *testing.T) {
 				return
 			}
 			gotModel = r.FormValue("model")
+			gotMode = r.FormValue("mode")
 			gotKeyterms = r.FormValue("keyterms")
 			_ = json.NewEncoder(w).Encode(sarvamSTTResponse{
 				RequestID:    "req-stt-1",
@@ -119,8 +120,8 @@ func TestSarvamClient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotKey != secretKey || gotModel != "saaras:v4" || !strings.Contains(gotKeyterms, "CrashLoopBackOff") {
-		t.Fatalf("unexpected request params: key=%q model=%q keyterms=%q", gotKey, gotModel, gotKeyterms)
+	if gotKey != secretKey || gotModel != "saaras:v4" || gotMode != "codemix" || !strings.Contains(gotKeyterms, "CrashLoopBackOff") {
+		t.Fatalf("unexpected request params: key=%q model=%q mode=%q keyterms=%q", gotKey, gotModel, gotMode, gotKeyterms)
 	}
 	if tr.Text != "why is pod api crashing" || tr.Language != "en-IN" {
 		t.Fatalf("unexpected transcript: %+v", tr)

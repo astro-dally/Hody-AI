@@ -49,7 +49,7 @@ func NewSarvamClient(apiKey string, opts ...SarvamOption) *SarvamClient {
 		baseURL:    SarvamDefaultBaseURL,
 		apiKey:     apiKey,
 		sttModel:   SarvamDefaultSTTModel,
-		sttMode:    "transcribe",
+		sttMode:    "codemix",
 		ttsModel:   SarvamDefaultTTSModel,
 		ttsSpeaker: SarvamDefaultSpeaker,
 		http:       &http.Client{Timeout: 45 * time.Second},
@@ -58,6 +58,16 @@ func NewSarvamClient(apiKey string, opts ...SarvamOption) *SarvamClient {
 		o(c)
 	}
 	return c
+}
+
+// WithSarvamSTTMode overrides the Saaras v4 mode (default "codemix", which
+// preserves English technical terms in Latin script inside Indic speech).
+func WithSarvamSTTMode(mode string) SarvamOption {
+	return func(c *SarvamClient) {
+		if mode != "" {
+			c.sttMode = mode
+		}
+	}
 }
 
 // WithSarvamBaseURL overrides the Sarvam API base URL (used in tests).
