@@ -472,3 +472,14 @@ td { padding: .55rem .6rem; border-bottom: 1px solid var(--seam); vertical-align
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Voice mode ---------- */
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.voice-link {
+  display: inline-block; padding: .7rem 1.15rem; border-radius: 12px;
+  border: 1.5px solid var(--seam); color: var(--thread); text-decoration: none; font-weight: 700;
+}
+.voice-link:hover { border-color: var(--puff); color: var(--puff); }
+.voice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+#voice-audio { width: 100%; max-width: 32rem; margin: .6rem 0 1rem; }

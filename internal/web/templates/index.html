@@ -42,7 +42,10 @@
     </label>
   </details>
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
-  <button type="submit" class="go">Find out why it failed</button>
+  <div class="actions">
+    <button type="submit" class="go">Find out why it failed</button>
+    <a class="voice-link" href="/voice">Ask by voice</a>
+  </div>
 </form>
 
 <section class="history">

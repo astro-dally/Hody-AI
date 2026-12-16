@@ -13,9 +13,11 @@ import (
 	"path/filepath"
 	"time"
 
+	"hody/internal/gateway"
 	"hody/internal/model"
 	"hody/internal/pipeline"
 	"hody/internal/store"
+	"hody/internal/voice"
 	"hody/internal/web"
 )
 
@@ -24,8 +26,12 @@ func cmdServe(args []string, stderr io.Writer) error {
 	commandUsage(fs, "hody serve [options]", "Opens the local web page, where you can start a diagnosis and read past ones.\nIt listens on 127.0.0.1 only.")
 	addr := fs.String("addr", "127.0.0.1:8080", "listen address; must be 127.0.0.1")
 	var o diagnoseOpts
+	var v voiceOpts
 	fs.StringVar(&o.socket, "socket", defaultSocket(), "Docker socket path")
 	fs.StringVar(&o.kubeconfig, "kubeconfig", "", "kubeconfig path")
+	fs.StringVar(&v.stt, "stt", "", "voice STT provider: sarvam or whisper")
+	fs.StringVar(&v.tts, "tts", "", "voice TTS provider: sarvam or piper")
+	fs.StringVar(&v.localURL, "local-url", "", "local voice sidecar URL")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -54,6 +60,59 @@ func cmdServe(args []string, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	srv.SetVoiceHandler(func(ctx context.Context, audioWAV []byte, lang string, fallback model.Target) (web.VoiceResponse, error) {
+		stt, tts, err := voice.NewProviders(voice.Config{
+			STTProvider: v.stt,
+			TTSProvider: v.tts,
+			Language:    lang,
+			LocalURL:    v.localURL,
+		})
+		if err != nil {
+			return web.VoiceResponse{}, err
+		}
+		vp := &voice.Pipeline{
+			STT: stt,
+			TTS: tts,
+			VAD: voice.DefaultVADConfig,
+			Diagnose: func(ctx context.Context, gw *gateway.Gateway, target model.Target, queryEv model.Evidence) (*model.Session, error) {
+				s := pipeline.NewSession(target)
+				s.Query = &queryEv
+				diag := o
+				diag.file = target.File
+				deps, err := liveDepsWithGateway(gw, target, diag, st, filepath.Join(st.Dir(), "llm-requests", s.ID))
+				if err != nil {
+					return nil, err
+				}
+				err = pipeline.New(deps).Run(ctx, s)
+				return s, err
+			},
+		}
+		res, err := vp.Run(ctx, voice.Request{
+			AudioWAV:       audioWAV,
+			Language:       lang,
+			FallbackTarget: fallback,
+		})
+		if err != nil && res.Session == nil {
+			return web.VoiceResponse{}, err
+		}
+		var resp web.VoiceResponse
+		resp.Transcript = res.Transcript.Text
+		resp.CorrectedTranscript = res.CorrectedTranscript
+		resp.SpokenSummary = res.RedactedSummary
+		resp.AudioWAV = res.AudioWAV
+		resp.Timings = res.Timings
+		if res.Session != nil {
+			resp.SessionID = res.Session.ID
+			resp.SessionURL = "/s/" + res.Session.ID
+			if res.Session.Query != nil {
+				resp.Flags += len(res.Session.Query.Flags)
+			}
+			for _, ev := range res.Session.Evidence {
+				resp.Flags += len(ev.Flags)
+			}
+		}
+		return resp, err
+	})
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		return err

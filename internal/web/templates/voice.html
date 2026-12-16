@@ -1,0 +1,73 @@
+{{template "top" .}}
+<section class="hero">
+  <div class="hero-mascot">{{template "hoodie" "is-idle"}}</div>
+  <div class="hero-text">
+    <h1 class="puff">Ask by voice</h1>
+    <p class="lede">Hold or click the mic button to ask why a container or pod failed. Hody checks your query through the security gateway, runs a read-only diagnosis, and reads back a short summary.</p>
+    <ul class="care-label" aria-label="How voice mode protects your system">
+      <li>Transcribed queries pass through the gateway before the AI</li>
+      <li>Spoken summaries pass secret redaction before text-to-speech</li>
+      <li>Read-only diagnosis only; never changes your cluster</li>
+    </ul>
+  </div>
+</section>
+
+<form id="voice-form" class="pocket start" method="post" action="/api/voice" enctype="multipart/form-data">
+  <input type="hidden" id="voice-csrf" name="csrf" value="{{.CSRF}}">
+  <div class="voice-controls">
+    <button type="button" id="mic-btn" class="go voice-mic">Start recording</button>
+    <span id="voice-status" class="chip" role="status">Ready</span>
+  </div>
+  <div class="fields">
+    <label class="field">
+      <span class="field-name">Language</span>
+      <select id="voice-lang" name="lang">
+        <option value="en-IN">English (en-IN)</option>
+        <option value="hi-IN">Hindi (hi-IN)</option>
+        <option value="ta-IN">Tamil (ta-IN)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span class="field-name">Fallback target (optional)</span>
+      <input id="voice-name" name="name" autocomplete="off" spellcheck="false" placeholder="e.g. api-7d9f or report-worker">
+      <span class="hint">Used only if the pod or container name is not detected from speech.</span>
+    </label>
+  </div>
+  <details class="more">
+    <summary>Optional target details or WAV file upload</summary>
+    <div class="fields">
+      <label class="field">
+        <span class="field-name">Platform</span>
+        <select id="voice-platform" name="platform">
+          <option value="">Auto-detect from speech</option>
+          <option value="k8s">Kubernetes</option>
+          <option value="docker">Docker</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-name">Namespace</span>
+        <input id="voice-namespace" name="namespace" value="default" autocomplete="off" spellcheck="false">
+      </label>
+    </div>
+    <label class="field">
+      <span class="field-name">Or upload a WAV clip</span>
+      <input type="file" id="voice-file" name="audio" accept=".wav,audio/wav">
+    </label>
+    <button type="submit" class="go">Upload WAV and diagnose</button>
+  </details>
+  <p id="voice-error" class="error" role="alert" hidden></p>
+</form>
+
+<section id="voice-result" class="answer" hidden>
+  <h2>Spoken diagnosis</h2>
+  <audio id="voice-audio" controls></audio>
+  <p id="voice-summary" class="why"></p>
+  <p class="where">
+    <span id="voice-transcript" class="chip"></span>
+    <span id="voice-ttfa" class="chip"></span>
+  </p>
+  <p><a id="voice-session-link" href="/">View full diagnosis and fix in web UI</a></p>
+</section>
+
+<script src="/static/voice.js" defer></script>
+{{template "bottom" .}}

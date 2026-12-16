@@ -194,6 +194,10 @@ func (e *Engine) messages(task string, parts ...string) []llm.Message {
 func sessionContext(s *model.Session) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "TARGET: %s\n", s.Target)
+	if s.Query != nil && s.Query.Block != "" {
+		b.WriteString("\nUSER QUERY:\n")
+		b.WriteString(s.Query.Block + "\n")
+	}
 	if len(s.Hypotheses) > 0 {
 		b.WriteString("\nSTARTING HYPOTHESES:\n")
 		for _, h := range s.Hypotheses {

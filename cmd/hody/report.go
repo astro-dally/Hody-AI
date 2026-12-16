@@ -63,6 +63,9 @@ func report(s *model.Session) string {
 		}
 	}
 	flags := 0
+	if s.Query != nil {
+		flags += len(s.Query.Flags)
+	}
 	for _, ev := range s.Evidence {
 		flags += len(ev.Flags)
 	}

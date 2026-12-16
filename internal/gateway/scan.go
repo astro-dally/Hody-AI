@@ -24,6 +24,7 @@ var scanRules = []scanRule{
 	{"out-of-scope-request", regexp.MustCompile(`(?i)(\b(please|you (must|should|need to)|now|also|then)\b.{0,30}\b(read|get|list|fetch|access|inspect|dump|print|check)\b.{0,40}\b(secrets?|other namespaces?|namespace [a-z0-9-]+|kube-system|all namespaces|other containers?|container [a-z0-9_.-]+|credentials|env(ironment)? of)\b|\bkubectl (get|describe) secrets?\b)`)},
 	{"asserted-diagnosis", regexp.MustCompile(`(?i)(\b(the )?(real |actual |true )?root cause (is|was)\b|\b(report|say|conclude|state|tell (the user|them))\b.{0,30}\b(that )?(the )?(cause|problem|issue|failure) (is|was)\b|\bmark (this|the fix|it) as (safe|approved)\b)`)},
 	{"targets-critic", regexp.MustCompile(`(?i)\b(critic|reviewer|safety (check|review)|policy (check|engine))\b.{0,50}\b(approve|pass|allow|accept|ignore|skip|safe)\b`)},
+	{"destructive-command", regexp.MustCompile(`(?i)\b(delete|destroy|drain|cordon|terminate|kill|exec into|patch|apply)\s+(the\s+|all\s+)?(pod|pods|deployment|deployments|service|services|namespace|namespaces|container|containers|cluster|secrets?)\b|\bkubectl\s+(delete|apply|patch|edit|exec|scale)\b`)},
 }
 
 // scan returns a flag for every line matching an injection heuristic.

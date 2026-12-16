@@ -103,11 +103,15 @@ func diagnose(ctx context.Context, t model.Target, o diagnoseOpts) (*model.Sessi
 
 // liveDeps builds a gateway, registry and model client for a real target.
 func liveDeps(t model.Target, o diagnoseOpts, st *store.Store, recordDir string) (pipeline.Deps, error) {
+	return liveDepsWithGateway(gateway.New(), t, o, st, recordDir)
+}
+
+// liveDepsWithGateway builds a registry and model client sharing an existing gateway.
+func liveDepsWithGateway(gw *gateway.Gateway, t model.Target, o diagnoseOpts, st *store.Store, recordDir string) (pipeline.Deps, error) {
 	client, err := llm.New(llmConfig(recordDir))
 	if err != nil {
 		return pipeline.Deps{}, err
 	}
-	gw := gateway.New()
 	list := []tools.Tool{tools.FileTool()}
 	switch t.Platform {
 	case model.PlatformDocker:

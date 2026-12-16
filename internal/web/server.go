@@ -7,12 +7,16 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"embed"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"html/template"
+	"io"
 	"mime"
 	"net"
 	"net/http"
@@ -24,6 +28,7 @@ import (
 	"hody/internal/model"
 	"hody/internal/pipeline"
 	"hody/internal/store"
+	"hody/internal/voice"
 )
 
 //go:embed templates/*.html static
@@ -32,6 +37,7 @@ var files embed.FS
 func init() {
 	// Go's built-in table lacks fonts; nosniff wants the right type.
 	_ = mime.AddExtensionType(".woff2", "font/woff2")
+	_ = mime.AddExtensionType(".js", "application/javascript")
 }
 
 // funcs are the template helpers. All return plain data; html/template
@@ -98,11 +104,28 @@ func mood(s *model.Session) string {
 // Runner runs one diagnosis, calling notify with snapshots as it goes.
 type Runner func(ctx context.Context, s *model.Session, notify func(model.Session)) error
 
+// VoiceResponse is returned by VoiceHandler for POST /api/voice.
+type VoiceResponse struct {
+	SessionID           string        `json:"session_id,omitempty"`
+	SessionURL          string        `json:"session_url,omitempty"`
+	Transcript          string        `json:"transcript"`
+	CorrectedTranscript string        `json:"corrected_transcript"`
+	SpokenSummary       string        `json:"spoken_summary"`
+	Flags               int           `json:"flags"`
+	Timings             voice.Timings `json:"timings"`
+	AudioWAV            []byte        `json:"-"`
+	AudioWAVBase64      string        `json:"audio_wav_base64,omitempty"`
+}
+
+// VoiceHandler handles one uploaded/recorded WAV query and returns a spoken diagnosis.
+type VoiceHandler func(ctx context.Context, audioWAV []byte, lang string, fallback model.Target) (VoiceResponse, error)
+
 // Server is the web UI for one local process.
 type Server struct {
 	addr     string // host:port this server listens on
 	csrf     string
 	run      Runner
+	voiceRun VoiceHandler
 	store    *store.Store
 	tmpl     *template.Template
 	ctx      context.Context
@@ -129,11 +152,18 @@ func New(ctx context.Context, addr string, st *store.Store, run Runner) (*Server
 	return &Server{addr: addr, csrf: hex.EncodeToString(b), run: run, store: st, tmpl: t, ctx: ctx, sessions: map[string]model.Session{}}, nil
 }
 
+// SetVoiceHandler attaches a voice mode handler for POST /api/voice.
+func (s *Server) SetVoiceHandler(vh VoiceHandler) {
+	s.voiceRun = vh
+}
+
 // Handler returns the HTTP handler with host checks and security headers.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.index)
+	mux.HandleFunc("GET /voice", s.voicePage)
 	mux.HandleFunc("POST /diagnose", s.diagnose)
+	mux.HandleFunc("POST /api/voice", s.voiceAPI)
 	mux.HandleFunc("GET /s/{id}", s.session)
 	mux.Handle("GET /static/", http.FileServerFS(files))
 	return s.guard(mux)
@@ -154,8 +184,13 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		}
 		h := w.Header()
 		// Styles, the icon and the font come from this server only; no
-		// scripts at all, and nothing from anywhere else.
-		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		// scripts at all on the home/session pages. /voice allows its own
+		// same-origin script for microphone capture and audio playback.
+		if r.URL.Path == "/voice" {
+			h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self' blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		} else {
+			h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		}
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Frame-Options", "DENY")
@@ -197,6 +232,95 @@ var stepLabels = map[string]string{
 
 func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "index.html", page{Title: "Start", CSRF: s.csrf, Recent: s.recent()})
+}
+
+func (s *Server) voicePage(w http.ResponseWriter, r *http.Request) {
+	s.render(w, http.StatusOK, "voice.html", page{Title: "Voice Mode", CSRF: s.csrf})
+}
+
+func (s *Server) voiceAPI(w http.ResponseWriter, r *http.Request) {
+	if s.voiceRun == nil {
+		http.Error(w, "voice mode is not configured on this server", http.StatusServiceUnavailable)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
+	var audioBytes []byte
+	var lang string
+	var fallback model.Target
+	var csrf string
+
+	ct := r.Header.Get("Content-Type")
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		if err := r.ParseMultipartForm(16 << 20); err != nil {
+			http.Error(w, "invalid multipart upload", http.StatusBadRequest)
+			return
+		}
+		csrf = r.FormValue("csrf")
+		if csrf == "" {
+			csrf = r.Header.Get("X-CSRF-Token")
+		}
+		if subtle.ConstantTimeCompare([]byte(csrf), []byte(s.csrf)) != 1 {
+			http.Error(w, "missing or wrong form token; reload the page and try again", http.StatusForbidden)
+			return
+		}
+		f, _, err := r.FormFile("audio")
+		if err != nil {
+			http.Error(w, "missing audio file field", http.StatusBadRequest)
+			return
+		}
+		defer f.Close()
+		audioBytes, err = io.ReadAll(io.LimitReader(f, 16<<20))
+		if err != nil {
+			http.Error(w, "failed reading audio", http.StatusBadRequest)
+			return
+		}
+		lang = r.FormValue("lang")
+		fallback = model.Target{
+			Platform:  r.FormValue("platform"),
+			Namespace: r.FormValue("namespace"),
+			File:      r.FormValue("file"),
+		}
+		if fallback.Platform == model.PlatformDocker {
+			fallback.Container = r.FormValue("name")
+		} else if fallback.Platform == model.PlatformK8s {
+			fallback.Pod = r.FormValue("name")
+		}
+	} else {
+		csrf = r.Header.Get("X-CSRF-Token")
+		if subtle.ConstantTimeCompare([]byte(csrf), []byte(s.csrf)) != 1 {
+			http.Error(w, "missing or wrong form token; reload the page and try again", http.StatusForbidden)
+			return
+		}
+		var err error
+		audioBytes, err = io.ReadAll(io.LimitReader(r.Body, 16<<20))
+		if err != nil {
+			http.Error(w, "failed reading audio", http.StatusBadRequest)
+			return
+		}
+		lang = r.URL.Query().Get("lang")
+	}
+
+	if len(bytes.TrimSpace(audioBytes)) == 0 {
+		http.Error(w, "audio payload is empty", http.StatusBadRequest)
+		return
+	}
+
+	res, err := s.voiceRun(r.Context(), audioBytes, lang, fallback)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	if strings.Contains(r.Header.Get("Accept"), "audio/wav") && len(res.AudioWAV) > 0 {
+		w.Header().Set("Content-Type", "audio/wav")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(res.AudioWAV)
+		return
+	}
+	if len(res.AudioWAV) > 0 {
+		res.AudioWAVBase64 = base64.StdEncoding.EncodeToString(res.AudioWAV)
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(res)
 }
 
 func (s *Server) recent() []model.Session {
@@ -287,6 +411,9 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 				p.Cited = append(p.Cited, *ev)
 			}
 		}
+	}
+	if sess.Query != nil {
+		p.Flags += len(sess.Query.Flags)
 	}
 	for _, ev := range sess.Evidence {
 		p.Flags += len(ev.Flags)

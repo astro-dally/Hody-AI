@@ -20,6 +20,7 @@ Usage:
 Commands:
   diagnose docker <container>       find out why a Docker container failed
   diagnose k8s pod/<name> -n <ns>   find out why a Kubernetes pod failed
+  voice                             ask Hody by voice (mic or --file query.wav)
   serve                             open the local web page
   doctor                            check that Docker, Kubernetes and the AI model are reachable
   eval <scenario-dir>               run the evaluation scenarios
@@ -29,6 +30,7 @@ Examples:
   hody doctor
   hody diagnose docker web
   hody diagnose k8s pod/api-7d9f -n shop --file deploy/api.yaml
+  hody voice --file query.wav --out answer.wav
   hody serve --addr 127.0.0.1:8080
 
 Run "hody <command> --help" for the options of one command.
@@ -63,6 +65,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = cmdServe(args[1:], stderr)
 	case "diagnose":
 		err = cmdDiagnose(args[1:], stdout)
+	case "voice":
+		err = cmdVoice(args[1:], os.Stdin, stdout, stderr)
 	case "eval":
 		err = cmdEval(args[1:], stdout)
 	case "doctor":

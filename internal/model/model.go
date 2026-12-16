@@ -145,6 +145,7 @@ type Review struct {
 type Session struct {
 	ID         string       `json:"id"`
 	Target     Target       `json:"target"`
+	Query      *Evidence    `json:"query,omitempty"`
 	Created    time.Time    `json:"created"`
 	Status     string       `json:"status"`
 	Step       string       `json:"step"`
@@ -183,6 +184,11 @@ func (s *Session) ModelRequests() int {
 // it while the pipeline keeps appending to s.
 func (s *Session) Clone() Session {
 	c := *s
+	if s.Query != nil {
+		q := *s.Query
+		q.Flags = append([]Flag(nil), s.Query.Flags...)
+		c.Query = &q
+	}
 	c.Evidence = append([]Evidence(nil), s.Evidence...)
 	c.Hypotheses = append([]Hypothesis(nil), s.Hypotheses...)
 	c.ToolCalls = append([]ToolCall(nil), s.ToolCalls...)
