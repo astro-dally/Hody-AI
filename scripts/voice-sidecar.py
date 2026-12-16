@@ -2,12 +2,14 @@
 """Local faster-whisper (STT) + Piper (TTS) HTTP sidecar for Hody Voice Mode.
 
 Run with no API keys:
-    pip install faster-whisper piper-tts fastapi uvicorn python-multipart
+    pip install faster-whisper piper-tts
     python3 scripts/voice-sidecar.py --port 8177
 
 Environment variables:
     HODY_WHISPER_MODEL   Whisper model size/path (default: base)
-    HODY_PIPER_MODEL     Path to Piper .onnx voice model (optional; falls back to `piper` CLI or macOS `say` if set)
+    HODY_WHISPER_DEVICE  Inference device (default: cpu)
+    HODY_WHISPER_COMPUTE CTranslate2 compute type (default: int8)
+    HODY_PIPER_MODEL     Path to Piper .onnx voice model (required for /tts)
 """
 
 from __future__ import annotations

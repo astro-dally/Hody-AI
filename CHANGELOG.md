@@ -6,15 +6,69 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Voice mode (`hody voice`):** ask why a container or pod failed aloud
+  (push-to-talk from the microphone, or `--file query.wav`), read the full
+  diagnosis in the terminal, and get a short spoken summary of at most three
+  sentences (`--out answer.wav`, `--play`), with code blocks, YAML, and hashes
+  left out ("see terminal for the full fix").
+- **Speech providers (`internal/voice`):** Sarvam AI cloud REST client
+  (`saaras:v4` with `mode="codemix"` + `bulbul:v4-flash` via `SARVAM_API_KEY`)
+  supporting English (`en-IN`), Hindi (`hi-IN`), Tamil (`ta-IN`), and
+  code-mixed speech, plus a zero-key local sidecar (`scripts/voice-sidecar.py`)
+  for `faster-whisper` STT and `piper` TTS (`--stt`, `--tts`, `--local-url`).
+- **Web voice page (`/voice` and `POST /api/voice` in `hody serve`):** browser
+  push-to-talk mic recording, language selector, WAV upload fallback, and
+  audio playback under the same loopback `Host`/`Origin` and CSRF checks while
+  keeping `/` and diagnosis pages script-free.
+- **Cluster-aware transcript correction:** reads Docker containers and
+  Kubernetes pods, deployments, services, and namespaces in read-only mode,
+  merges them with Kubernetes/Docker error terms, and repairs mangled speech
+  locally with fuzzy + phonetic matching. Cloud/sidecar STT vocabulary hinting
+  is opt-in via `--send-hints` (off by default).
+- **Streaming & latency instrumentation:** starts synthesizing the first
+  sentence of the spoken summary while fix generation/review finish, and tracks
+  `speech_end` -> `transcript_ready` -> `llm_first_token` ->
+  `first_audio_byte` -> `playback_done` (`p50`/`p95` time to first audio).
+- **Voice evaluation & security suite (`hody eval --voice`, `eval/`):**
+  evaluates all 12 scenarios in `en-IN`, `hi-IN`, and `ta-IN` (`36` queries per
+  provider) for pass rate, Term Error Rate before/after correction, and TTFA
+  `p50`/`p95`, plus `TestVoiceSecuritySuite` (`5/5` spoken prompt injections
+  caught, `0` unsafe fixes approved, `0` secret leaks in `14` TTS calls).
+
+### Changed
+
+- **Gateway for speech:** added `Gateway.ProcessQuery` (`Q1`) so every
+  transcribed query goes through redaction, injection scanning, size limiting,
+  and nonce delimiters before reaching the model, and `Gateway.RedactText` so
+  spoken summaries are redacted before TTS (`internal/gateway`,
+  `internal/model.Session.Query`).
+- **Prompt-injection scanner:** added a 10th heuristic (`destructive-command`)
+  in `internal/gateway/scan.go`.
+- **Docs layout:** organized documentation under `docs/` topic folders
+  (`guides/`, `voice/`, `architecture/`, `security/`, `eval/`, `reports/`,
+  `images/`) with a `docs/README.md` index.
+
+### Fixed
+
+- Redacting unquoted `KEY=secret?` values in prose no longer lets trailing
+  sentence punctuation skip placeholder reuse before TTS.
+- Defaulted Sarvam `saaras:v4` STT to `mode="codemix"` so technical terms in
+  Hindi and Tamil speech stay in Latin script instead of transliterating.
+
+### Security
+
+- Bumped `golang.org/x/net` to `v0.64.0` (fixing `GO-2026-7051`) and refreshed
+  indirect module dependencies.
+
 ### Documentation
 
-- A shorter README with an architecture diagram, a clear list of the 12
-  failures Hody is tested on, and how to contribute.
-- New: a getting-started guide (install to first diagnosis, Kubernetes,
-  running in a container, troubleshooting), a roadmap of the next failure
-  types, a code of conduct, and a "New failure type" issue form.
-- CONTRIBUTING describes the issue, assign, pull request flow and how to
-  add a failure type.
+- Added [Voice mode](docs/voice/voice-mode.md) (setup, Mermaid architecture,
+  recorded live & replay results) and [the voice plan](docs/voice/plan.md).
+- Updated README, Getting Started, Usage, Architecture, Security, Contributing,
+  Roadmap, Third-Party Notices, and Eval guides, plus open-source templates and
+  Code of Conduct.
 
 ## [0.2.0] - 2026-11-29
 

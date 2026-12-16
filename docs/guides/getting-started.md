@@ -165,7 +165,9 @@ hody serve
 
 Open <http://127.0.0.1:8080>. You can start a diagnosis there, watch it
 work, and read earlier ones. Diagnoses started from the command line show up
-too. The page only listens on your own machine and runs no JavaScript.
+too. The page only listens on your own machine; `/` and session pages run no
+JavaScript, while `/voice` ("Ask by voice") uses only local script for
+microphone capture and audio playback.
 
 ## 6. A Kubernetes pod
 
@@ -263,5 +265,6 @@ private.
 ## Next steps
 
 - [Usage](usage.md): every command and option, with longer walkthroughs.
+- [Voice mode](../voice/voice-mode.md): ask questions aloud from the CLI or `/voice`.
 - [How Hody works](../architecture/overview.md), and [what its safety promises cover](../security/threat-model.md).
 - [Contribute](../../CONTRIBUTING.md): help Hody learn a new failure type.

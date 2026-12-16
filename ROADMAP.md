@@ -4,12 +4,16 @@ Where Hody is, and where it's going. Every item can become an issue; if you
 want to work on one, [open it](https://github.com/astro-dally/Hody-AI/issues/new/choose)
 or comment on the existing one. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Today (v0.2)
+## Today
 
 - Diagnoses failed Docker containers and Kubernetes pods with any
   OpenAI-compatible model, local or hosted.
-- Tested end to end on **12 failures** (5 Docker, 7 Kubernetes). The final
+- Tested end to end on **12 failures** (5 Docker, 7 Kubernetes). The text
   live run passed 11 of 12 ([results](docs/eval/live-eval.md)).
+- **Voice mode** (`hody voice` and `/voice` in `hody serve`): Sarvam AI
+  (`saaras:v4` + `bulbul:v4-flash`, `en-IN`/`hi-IN`/`ta-IN`) or local
+  `faster-whisper` + `piper`, with cluster-aware transcript correction and the
+  same gateway and safety rules ([guide](docs/voice/voice-mode.md)).
 - Command line, a local web page, and packages for Homebrew, every platform
   and a container image.
 
@@ -52,7 +56,10 @@ that tells the failure apart.
 - **`hody check`:** an instant safety check of any container's configuration
   using Hody's 11 rules, with no AI needed.
 - **Docker over TCP,** so Hody can sit behind a read-only socket proxy.
-- **More models evaluated,** especially small ones that run on a laptop.
+- **More models & voice live runs evaluated,** including small laptop models
+  and live voice runs using `saaras:v4` codemix mode with `qwen3:32b`.
+- **Browser audio modernization:** replace `ScriptProcessorNode` in
+  `internal/web/static/voice.js` with an `AudioWorklet` processor.
 - **Faster diagnoses** with slow local models.
 
 ## Not planned

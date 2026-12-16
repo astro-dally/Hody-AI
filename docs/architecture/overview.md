@@ -3,12 +3,17 @@
 ## Overview
 
 ```
- you ──► cmd/hody (CLI)  or  internal/web (127.0.0.1 page)
+ you ──► cmd/hody (CLI / voice)  or  internal/web (127.0.0.1 page + /voice)
                 │
                 ▼
+     [if voice] internal/voice (VAD -> STT -> term corrector) ──► gateway.ProcessQuery (Q1)
+                │                                                       │
+                ▼                                                       ▼
         internal/pipeline ── fixed steps ──► internal/store (session JSON, audit.jsonl)
            │          │
            │          └──► internal/llm  ── tripwire ──► model (OpenAI-compatible API)
+           │          │
+           │    [if voice, after conclude] ──► SpokenSummary ──► gateway.RedactText ──► TTS
            ▼
         internal/tools (registry: validate + scope lock)
            │                     ▲
@@ -63,14 +68,17 @@ fields rejected (`internal/llm/parse.go`), with one retry.
 
 `gateway.Process(tool, args, raw)` is the only path from a tool's raw
 output to anything else. The registry calls it; nothing else sees `raw`.
+For voice mode, `gateway.ProcessQuery(lang, text)` applies the same pipeline
+to spoken queries (`id=Q1`), and `gateway.RedactText(text)` redacts spoken
+summaries immediately before TTS.
 
 ```
  raw text ──► redact (full text) ──► sanitize ──► scan ──► limit ──► number ──► wrap
-              key names                ANSI,     9 heuristics  head 60      E1, E2…     <<<HODY_DATA id=E3
-              known formats            control   flag, keep    tail 80      tool, args,  tool=… nonce=…>>>
-              entropy                  chars                   error and    time,        numbered lines,
-              [SECRET_n] placeholders                          flagged      SHA-256      flagged lines quoted
-                                                               lines        of raw       <<<HODY_DATA_END …>>>
+              key names                ANSI,     10 heuristics head 60     E1..En, Q1   <<<HODY_DATA id=E3
+              known formats            control   flag, keep    tail 80     tool, args,  tool=… nonce=…>>>
+              entropy                  chars                   error and   time,        numbered lines,
+              [SECRET_n] placeholders                          flagged     SHA-256      flagged lines quoted
+                                                               lines       of raw       <<<HODY_DATA_END …>>>
 ```
 
 - The placeholder map (`secret value → [SECRET_n]`) is an unexported field
@@ -109,6 +117,7 @@ against the 8-request budget and is shown to the model in the next prompt.
 ```
 Session
 ├─ ID, Target{Platform, Container | Namespace+Pod, File}, Created, Status, Step, Error
+├─ Query        {*Evidence} (optional gateway-wrapped spoken question, id=Q1)
 ├─ Evidence[]   {ID, Tool, Args, Time, RawSHA256, Text, Block, Flags[], Redactions, Omitted}
 ├─ Hypotheses[] {Source ("rule:…" or "model"), Category, Summary, EvidenceIDs}
 ├─ ToolCalls[]  {Tool, Args, By, Accepted, Reason, EvidenceID}
@@ -130,12 +139,13 @@ it can be stored as JSON.
 | `cmd/hody/diagnose.go` | `hody diagnose`; wires real tools and the model |
 | `cmd/hody/k8s.go` | builds the Kubernetes tools from a kubeconfig |
 | `cmd/hody/report.go` | terminal report |
+| `cmd/hody/voice.go` | `hody voice`; mic/file input, read-only vocab, spoken output |
 | `cmd/hody/serve.go` | `hody serve`; 127.0.0.1 only |
-| `cmd/hody/eval.go` | `hody eval`; table and `results.json` |
+| `cmd/hody/eval.go` | `hody eval`; replay, live, and `--voice` evaluation tables |
 | `internal/model/model.go` | shared data types |
-| `internal/gateway/gateway.go` | `Process`, numbering, wrapping, sanitising |
+| `internal/gateway/gateway.go` | `Process`, `ProcessQuery`, `RedactText`, numbering, wrapping, sanitising |
 | `internal/gateway/redact.go` | three redaction layers, placeholders |
-| `internal/gateway/scan.go` | injection heuristics |
+| `internal/gateway/scan.go` | injection heuristics (10 rules) |
 | `internal/gateway/limit.go` | size limiting |
 | `internal/llm/client.go` | chat client, tripwire, request recording, `Ask` with retry |
 | `internal/llm/parse.go` | strict typed parsing |
@@ -148,12 +158,14 @@ it can be stored as JSON.
 | `internal/tools/docker/client.go` | GET-only, allowlisted Unix-socket client; log demux |
 | `internal/tools/docker/render.go` | API types, text rendering, compose-style file |
 | `internal/tools/docker/tools.go` | binds Docker specs to the client |
+| `internal/tools/docker/vocab.go` | read-only Docker container vocabulary for voice correction |
 | `internal/tools/docker/dockertest/fake.go` | fake Docker API on `httptest` |
 | `internal/tools/k8s/client.go` | kubeconfig, pod status, events, logs |
 | `internal/tools/k8s/objects.go` | Deployments, ReplicaSets, what changed, ConfigMap keys, manifest |
 | `internal/tools/k8s/cluster.go` | Services and EndpointSlices, nodes, quotas, line diff |
 | `internal/tools/k8s/render.go` | rendering helpers |
 | `internal/tools/k8s/tools.go` | binds Kubernetes specs to the client |
+| `internal/tools/k8s/vocab.go` | read-only K8s vocabulary listing for voice correction |
 | `internal/pipeline/run.go` | step order, `Run`, audit, tool and model call helpers |
 | `internal/pipeline/collect.go` … `approve.go` | one file per step |
 | `internal/pipeline/prompts.go` | system prompt, task texts, answer types |
@@ -161,7 +173,11 @@ it can be stored as JSON.
 | `internal/policy/edits.go` | applies the model's edits, builds the diff, checks the round trip |
 | `internal/policy/patch.go` | in-memory unified diff application (used to check the built diff) |
 | `internal/store/store.go` | session files and audit log |
-| `internal/web/server.go` | handlers, host/origin guard, CSRF |
-| `internal/web/templates/*.html`, `static/style.css` | embedded page |
+| `internal/voice/` | VAD, Sarvam/local STT & TTS providers, cluster vocab & term corrector, spoken summary, sentence streaming, latency metrics |
+| `internal/web/server.go` | handlers (`/`, `/s/{id}`, `/voice`, `/api/voice`), host/origin guard, CSRF |
+| `internal/web/templates/*.html`, `static/` | embedded HTML templates, CSS, font, icon, and `/voice` capture script (`voice.js`) |
 | `eval/scenario.go` | scenario loading, replay and live runs |
 | `eval/grade.go` | grader and results table |
+| `eval/voice_eval.go` | multi-language voice evaluation harness (`en-IN`, `hi-IN`, `ta-IN`) |
+| `eval/voice_security.go` | spoken prompt-injection and pre-TTS redaction tests |
+| `scripts/voice-sidecar.py` | optional local `faster-whisper` + `piper` HTTP sidecar |

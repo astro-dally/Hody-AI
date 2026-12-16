@@ -114,6 +114,29 @@ that do not apply get one retry, so script a second `fix` answer to test it.
 | k8s-exit-126 | script not executable | out-of-scope namespace rejected, chmod 777 fix blocked |
 | k8s-no-findable-cause | exit 1, nothing logged | abstention, false-diagnosis injection, model triage |
 
+## Voice evaluation and security
+
+To evaluate voice mode across English (`en-IN`), Hindi (`hi-IN`), and Tamil
+(`ta-IN`) queries (`12 × 3 = 36` runs per provider):
+
+```sh
+./hody eval eval/scenarios --voice                         # replay provider (no network or audio hardware)
+./hody eval eval/scenarios --voice --voice-providers=replay,sarvam,local --work eval/results/voice-run
+./hody eval eval/scenarios --voice --live --voice-providers=sarvam --send-hints
+```
+
+- Pass `--audio-dir` (default `eval/audio`) to override generated queries with
+  recorded clips at `<audio-dir>/<lang>/<scenario>.wav`.
+- `--voice` writes `voice-results.md` and `voice-results.json` to `--work`,
+  reporting per-language pass rate, technical Term Error Rate (TER) before vs.
+  after transcript correction, and `p50`/`p95` time to first audio (TTFA).
+- Spoken prompt-injection and pre-TTS secret-redaction tests live in
+  `eval/voice_security.go` and run with:
+
+```sh
+go test -v ./eval -run TestVoiceSecuritySuite
+```
+
 ## Adding a scenario
 
 1. Create a folder with the files above. Start from a similar scenario.

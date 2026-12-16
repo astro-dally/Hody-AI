@@ -120,12 +120,30 @@ Choices the specification left open, and why.
 
 ## Web page
 
-- No JavaScript. The progress view refreshes every 2 seconds with a meta
-  tag.
-- CSRF protection uses a random per-process token in the form, compared in
-  constant time, plus Origin checking.
-- System fonts only, because the page's Content Security Policy allows no
+- No JavaScript on `/` or `/s/{id}` (`default-src 'none'`). The progress view
+  refreshes every 2 seconds with a meta tag. `/voice` isolates its own
+  same-origin capture script (`script-src 'self'; connect-src 'self'; media-src 'self' blob:`).
+- CSRF protection uses a random per-process token in the form and API
+  requests (`X-CSRF-Token` or `csrf`), compared in constant time, plus Origin
+  checking.
+- Self-hosted font only, because the Content Security Policy allows no
   external resources.
+
+## Voice mode
+
+- **Swappable providers:** `SpeechToText`, `TextToSpeech`, plus optional
+  `HintableSTT` and `StreamingTextToSpeech`, keep Sarvam AI (`saaras:v4` in
+  `mode="codemix"` + `bulbul:v4-flash`) and the local `faster-whisper`/`piper`
+  sidecar behind the same contract.
+- **Query evidence ID `Q1`:** spoken queries pass through `Gateway.ProcessQuery`
+  and use `Q1` rather than taking an `E1` slot, so existing text evidence IDs
+  (`E1..En`) and replay scripts stay unchanged.
+- **Cluster hints opt-in (`--send-hints`):** off by default so live cluster and
+  container names stay local unless explicitly opted in; local fuzzy + phonetic
+  correction always runs locally.
+- **Sentence-level streaming:** starts TTS on the spoken summary right after
+  `conclude` completes, while `propose_fix` and `review_fix` finish, with
+  `Gateway.RedactText` run on every spoken sentence before synthesis.
 
 ## Evaluation
 

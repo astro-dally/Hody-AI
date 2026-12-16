@@ -67,9 +67,12 @@ The font is a 22 KB Latin subset embedded in the binary (SIL OFL).
 
 ## Constraints
 
-The web page runs no JavaScript and loads nothing from another origin:
-the stylesheet, icon and font come from Hody itself, and the
-Content-Security-Policy allows nothing else (`TestSecurityHeaders`).
+The main pages (`/` and `/s/{id}`) run no JavaScript and load nothing from
+another origin: the stylesheet, icon and font come from Hody itself, and the
+Content-Security-Policy allows nothing else. Only `/voice` enables
+same-origin JavaScript (`/static/voice.js`) for browser microphone capture and
+WAV playback, still loading nothing from external origins
+(`TestSecurityHeaders` checks both policies).
 Showing the namespace field only for Kubernetes uses CSS `:has()`; where
 a browser lacks it, the field simply stays visible. Motion is limited to
 the mascot's eyes and the active step, and stops under

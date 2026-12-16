@@ -48,8 +48,9 @@ go build -o hody ./cmd/hody
 
 gofmt -l .                       # prints nothing when everything is formatted
 go vet ./...
-go test -race ./...
+go test -race ./...               # unit tests, race detector, and voice security suite
 ./hody eval eval/scenarios       # all 12 scenarios, no Docker or model needed
+./hody eval eval/scenarios --voice  # 36 multi-language voice replay runs (en-IN, hi-IN, ta-IN)
 ```
 
 `./check.sh` runs the formatting, vet, build and test steps in one go. CI
@@ -96,15 +97,21 @@ merged:
 - **Hody only reads.** No writes to Docker or Kubernetes, and no reading
   Secrets. Tests scan the source for write calls.
 - **Nothing reaches the model except through the gateway.** All evidence is
-  redacted, scanned and numbered first.
+  redacted, scanned and numbered first; spoken queries go through
+  `Gateway.ProcessQuery` (`Q1`).
+- **Nothing is spoken without redaction.** Voice summaries pass through
+  `Gateway.RedactText` immediately before TTS synthesis.
+- **Read-only cluster vocabulary.** Listing pods, deployments, services, or
+  containers for voice correction never writes and never reads Secrets.
 - **Every fix comes with a test that fails without it.**
 - **Labels never change after seeing results.**
 
 ## Code style
 
-- **Standard library first.** The only outside dependency is
+- **Standard library first.** The only outside Go dependency is
   `k8s.io/client-go` (and what it brings along). No CLI frameworks, LLM SDKs
-  or database drivers.
+  or database drivers. An optional local Python sidecar
+  (`scripts/voice-sidecar.py`) wraps `faster-whisper` and `piper`.
 - **Small pieces.** Files under about 300 lines, functions under about 50.
 - **Table-driven tests** for every rule, pattern and validator.
 - **A purpose comment** at the top of every package.

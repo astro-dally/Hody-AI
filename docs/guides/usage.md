@@ -197,12 +197,34 @@ Open http://127.0.0.1:8080 (with `--addr 127.0.0.1:8081` if the
 then shows the cause, the cited evidence, the diff, the review verdict with
 explanations, any warnings and every tool call, including rejected ones.
 
+Click **Ask by voice** (or open http://127.0.0.1:8080/voice) to record a spoken
+question or upload a WAV file; pass `--stt`, `--tts`, `--local-url`, and
+`--send-hints` to `hody serve` as needed.
+
+## Voice mode
+
+Ask Hody why a container or pod failed aloud, read the full report in the
+terminal, and hear back a spoken summary of at most three sentences:
+
+```sh
+export SARVAM_API_KEY=...                           # or use --stt=whisper --tts=piper with scripts/voice-sidecar.py
+./hody voice                                        # push-to-talk (press Enter to start/stop)
+./hody voice --file query.wav --out answer.wav      # file mode (no mic needed)
+```
+
+Useful options: `--stt=sarvam|whisper`, `--tts=sarvam|piper`, `--lang=en-IN|hi-IN|ta-IN`,
+`--play` / `--no-play`, `--send-hints` (opt-in cluster vocabulary hinting, off
+by default), and fallback target flags (`--platform`, `--pod`, `--container`,
+`-n`, `--manifest`). See [Voice mode](../voice/voice-mode.md) for provider
+setup and architecture.
+
 ## Running the evaluation
 
 Replay (no Docker, cluster or model needed):
 
 ```sh
-./hody eval eval/scenarios
+./hody eval eval/scenarios          # 12 text scenarios
+./hody eval eval/scenarios --voice  # 36 multi-language voice queries (en-IN, hi-IN, ta-IN)
 ```
 
 Live (real systems and a real model). This is the only mode that measures
