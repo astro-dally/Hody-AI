@@ -58,6 +58,17 @@ func TestReplayEvalCommand(t *testing.T) {
 	}
 }
 
+func TestReplayVoiceEvalCommand(t *testing.T) {
+	var out bytes.Buffer
+	work := t.TempDir()
+	if code := run([]string{"eval", "../../eval/scenarios", "--voice", "--work", work}, &out, &out); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, out.String())
+	}
+	if !strings.Contains(out.String(), "| replay | 12/12 | 12/12 | 12/12 | 36/36 |") {
+		t.Fatal(out.String())
+	}
+}
+
 func TestLLMTimeout(t *testing.T) {
 	cases := map[string]time.Duration{"": 180 * time.Second, "900": 900 * time.Second, " 60 ": time.Minute,
 		"0": 180 * time.Second, "-5": 180 * time.Second, "10m": 180 * time.Second}
